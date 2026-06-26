@@ -50,12 +50,20 @@
   gap:5px;
 }
 
+.login-btn,
+.signup-btn:hover{
+  background-color: #27282a;
+    transform: scale(1.05);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
+
+
+}
 .login-btn{
-  background:white;
+  background:rgb(17, 14, 14);
 }
 
 .signup-btn{
-  background:#f59e0b;
+  background:#979393;
   color:white;
 }
 

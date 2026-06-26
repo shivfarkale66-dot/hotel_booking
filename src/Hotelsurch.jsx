@@ -171,44 +171,171 @@ const Hotelsurch = () => {
 
   return (
     <>
-      {/* ===================== NAVBAR ===================== */}
-      <div className="flex justify-around items-center bg-blue-900 w-full h-[80px] text-white px-4 gap-4">
-        <div className="text-xl font-bold whitespace-nowrap">Nexus Hotel</div>
+     {/* ===================== NAVBAR ===================== */}
+<div style={{
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "space-between",
+  background: "#1a1a1a",
+  height: "80px",
+  padding: "0 40px",
+  gap: "16px",
+  position: "sticky",
+  top: 0,
+  zIndex: 100,
+  borderBottom: "1px solid #2a2a2a",
+}}>
 
-        <div>
-          <p className="text-xs text-blue-300">Where do you want to stay</p>
-          <input
-            type="text"
-            placeholder="Enter Hotel name or city"
-            defaultValue={city}
-            className="bg-blue-800 text-white outline-none px-2 py-1 rounded text-sm w-[180px]"
-          />
-        </div>
-
-        <div>
-          <p className="text-xs text-blue-300">Check in</p>
-          <input
-            type="date"
-            defaultValue={checkIn}
-            className="bg-blue-800 text-white outline-none px-2 py-1 rounded text-sm"
-          />
-        </div>
-
-        <div>
-          <p className="text-xs text-blue-300">Check Out</p>
-          <input
-            type="date"
-            defaultValue={checkOut}
-            className="bg-blue-800 text-white outline-none px-2 py-1 rounded text-sm"
-          />
-        </div>
-
-        <button className="w-[140px] h-[45px] bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition text-sm font-semibold">
-          Search Hotel
-        </button>
+  {/* LOGO */}
+  <div style={{ display: "flex", alignItems: "center", gap: "12px", cursor: "pointer", flexShrink: 0 }}>
+    <div style={{
+      width: "44px",
+      height: "44px",
+      background: "linear-gradient(135deg, #c9a96e, #a07840)",
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      clipPath: "polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%)",
+    }}>
+      <span style={{
+        color: "white",
+        fontSize: "20px",
+        fontFamily: "'Playfair Display', Georgia, serif",
+        fontWeight: "700",
+      }}>N</span>
+    </div>
+    <div style={{ display: "flex", flexDirection: "column", lineHeight: 1 }}>
+      <span style={{
+        fontFamily: "'Playfair Display', Georgia, serif",
+        fontSize: "20px",
+        fontWeight: "700",
+        letterSpacing: "6px",
+        color: "white",
+        textTransform: "uppercase",
+      }}>NEXUS</span>
+      <div style={{ display: "flex", alignItems: "center", gap: "5px", margin: "3px 0" }}>
+        <div style={{ flex: 1, height: "0.5px", background: "#c9a96e" }} />
+        <span style={{ color: "#c9a96e", fontSize: "8px" }}>✦</span>
+        <div style={{ flex: 1, height: "0.5px", background: "#c9a96e" }} />
       </div>
+      <span style={{
+        fontFamily: "sans-serif",
+        fontSize: "8px",
+        fontWeight: "600",
+        letterSpacing: "4px",
+        color: "#c9a96e",
+        textTransform: "uppercase",
+      }}>HOTEL & RESORT</span>
+    </div>
+  </div>
 
-     {/* ............................................... main   ................................................................. */}
+  {/* SEARCH FIELDS */}
+  <div style={{
+    display: "flex",
+    alignItems: "center",
+    gap: "0",
+    background: "#111",
+    border: "1px solid #333",
+    borderRadius: "4px",
+    overflow: "hidden",
+    flex: 1,
+    maxWidth: "680px",
+  }}>
+
+    {/* Destination */}
+    <div style={{ padding: "8px 16px", borderRight: "1px solid #333", flex: 2 }}>
+      <p style={{ fontSize: "9px", color: "#c9a96e", letterSpacing: "2px", textTransform: "uppercase", marginBottom: "4px", fontFamily: "sans-serif" }}>
+        Destination
+      </p>
+      <input
+        type="text"
+        placeholder="City or hotel name"
+        defaultValue={city}
+        style={{
+          background: "transparent",
+          border: "none",
+          outline: "none",
+          color: "white",
+          fontSize: "13px",
+          width: "100%",
+          fontFamily: "sans-serif",
+        }}
+      />
+    </div>
+
+    {/* Check In */}
+    <div style={{ padding: "8px 16px", borderRight: "1px solid #333", flex: 1 }}>
+      <p style={{ fontSize: "9px", color: "#c9a96e", letterSpacing: "2px", textTransform: "uppercase", marginBottom: "4px", fontFamily: "sans-serif" }}>
+        Check In
+      </p>
+      <input
+        type="date"
+        defaultValue={checkIn}
+        style={{
+          background: "transparent",
+          border: "none",
+          outline: "none",
+          color: "white",
+          fontSize: "13px",
+          width: "100%",
+          fontFamily: "sans-serif",
+          colorScheme: "dark",
+        }}
+      />
+    </div>
+
+    {/* Check Out */}
+    <div style={{ padding: "8px 16px", flex: 1 }}>
+      <p style={{ fontSize: "9px", color: "#c9a96e", letterSpacing: "2px", textTransform: "uppercase", marginBottom: "4px", fontFamily: "sans-serif" }}>
+        Check Out
+      </p>
+      <input
+        type="date"
+        defaultValue={checkOut}
+        style={{
+          background: "transparent",
+          border: "none",
+          outline: "none",
+          color: "white",
+          fontSize: "13px",
+          width: "100%",
+          fontFamily: "sans-serif",
+          colorScheme: "dark",
+        }}
+      />
+    </div>
+  </div>
+
+  {/* SEARCH BUTTON */}
+  <button
+    style={{
+      background: "transparent",
+      border: "1px solid #c9a96e",
+      color: "#c9a96e",
+      padding: "10px 24px",
+      fontSize: "11px",
+      fontFamily: "sans-serif",
+      letterSpacing: "3px",
+      textTransform: "uppercase",
+      fontWeight: "600",
+      cursor: "pointer",
+      borderRadius: "2px",
+      flexShrink: 0,
+      transition: "all 0.2s",
+    }}
+    onMouseEnter={e => {
+      e.currentTarget.style.background = "#c9a96e";
+      e.currentTarget.style.color = "#1a1a1a";
+    }}
+    onMouseLeave={e => {
+      e.currentTarget.style.background = "transparent";
+      e.currentTarget.style.color = "#c9a96e";
+    }}
+  >
+    Search
+  </button>
+
+</div>     {/* ............................................... main   ................................................................. */}
 
 
       <main className="flex" style={{ height: 'calc(100vh - 80px)' }}>

@@ -4,6 +4,7 @@ import Login from './Login'
 import Signup from './Signup'
 import Home from './Home'
 import Hotelsurch from './Hotelsurch'
+import RoomsPage from './Rooms'
 
 const App = () => {
   return (
@@ -14,6 +15,8 @@ const App = () => {
       <Route path="/login" element={<Login />} />
       <Route path='/Signup' element={<Signup/>}/>
     <Route path="/hotels/:city" element={<Hotelsurch />} /> 
+    <Route path="/rooms" element={<RoomsPage />} />
+
     </Routes>
   )
 }
