@@ -6,7 +6,7 @@ import {
 } from "react-icons/fa";
 
 import "./Navbar.css";
-import backimg from './assets/bgimgs.jpg';
+import backimg from './assets/locaion/edc90ae4-fd14-4ab6-98f9-fe9c15cb12e5.png';
 import vedio from './assets/vedio.mp4';
 import './Tailwind.css';
 import RoomsPage from "./Rooms";
@@ -56,6 +56,7 @@ let Home = () => {
 
   return (
     <>
+    <div className="all">
       {/* ========== NAVBAR ========== */}
       <nav className="navbar">
         <div className="left">
@@ -135,7 +136,17 @@ let Home = () => {
               <button
                 className="signup-btn"
                 onClick={handleLogout}
-                style={{ backgroundColor: "#ef4444", border: "none" }}
+                style={{ display: "flex",
+    alignItems: "center",
+    gap: "8px",
+    padding: "10px 22px",
+    background: "#dc2626",
+    color: "#fff",
+    border: "none",
+    borderRadius: "8px",
+    fontWeight: "600",
+    cursor: "pointer",
+    transition: "all 0.3s ease"}}
               >
                 <FaSignOutAlt /> Logout
               </button>
@@ -226,7 +237,7 @@ let Home = () => {
               <button
   onClick={() => navigate("/rooms")}
   className="border border-white text-white px-8 py-3 rounded-lg hover:bg-white hover:text-black transition font-medium">
-  Explore Rooms
+  Premium Rooms
 </button>
             </div>
           </div>
@@ -413,6 +424,7 @@ let Home = () => {
           </div>
         </div>
       </footer>
+      </div>
     </>
   );
 };

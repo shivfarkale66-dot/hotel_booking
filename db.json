@@ -7,6 +7,22 @@
       "password": "1234",
       "createdAt": "2026-06-26T19:29:26.023Z",
       "id": "8p_77FLRFMc"
+    },
+    {
+      "username": "aajy",
+      "gmail": "shiva@gmail.com",
+      "number": "xv._shiv",
+      "password": "1234",
+      "createdAt": "2026-06-28T14:59:38.556Z",
+      "id": "SyTd8UQEamo"
+    },
+    {
+      "username": "ajay",
+      "gmail": "ajay@gmail.com",
+      "number": "123456",
+      "password": "1234",
+      "createdAt": "2026-06-28T15:00:21.353Z",
+      "id": "B8K5lNCGGB4"
     }
   ],
   "$schema": "./node_modules/json-server/schema.json"
