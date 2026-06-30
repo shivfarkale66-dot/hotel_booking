@@ -6,10 +6,11 @@ import {
 } from "react-icons/fa";
 
 import "./Navbar.css";
-import backimg from './assets/locaion/edc90ae4-fd14-4ab6-98f9-fe9c15cb12e5.png';
+import backimg from './assets/background.jpg';
 import vedio from './assets/vedio.mp4';
 import './Tailwind.css';
 import RoomsPage from "./Rooms";
+
 
 let Home = () => {
   const [open, setOpen] = useState(false);
@@ -183,7 +184,7 @@ let Home = () => {
         style={{ zIndex: 50 }}
       >
         <ul>
-          <li onClick={() => setOpen(false)}><FaHome /> Home</li>
+          <li onClick={() => setOpen(false)}><FaHome /> About</li>
           <li onClick={() => setOpen(false)}><FaHotel /> Rent Room</li>
           <li onClick={() => setOpen(false)}>🛏️ Flat Rooms</li>
           <li onClick={() => setOpen(false)}><FaInfoCircle /> Information</li>

@@ -7,6 +7,7 @@ import Hotelsurch from './Hotelsurch'
 import RoomsPage from './Rooms'
 import BookingConfirmation from './BookingConfirmation'
 
+
 const App = () => {
   return (
    <Routes>
@@ -18,6 +19,9 @@ const App = () => {
     <Route path="/hotels/:city" element={<Hotelsurch />} /> 
     <Route path="/rooms" element={<RoomsPage />} />
 <Route path="/booking-confirmation" element={<BookingConfirmation />} />
+
+
+
     </Routes>
   )
 }

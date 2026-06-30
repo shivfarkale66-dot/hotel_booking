@@ -13,8 +13,16 @@ const BookingConfirmation = () => {
   const [editForm, setEditForm] = useState({})
   const [editErrors, setEditErrors] = useState({})
   const [saveSuccess, setSaveSuccess] = useState(false)
+  const [allBookings, setAllBookings] = useState([])
+  const [searchQuery, setSearchQuery] = useState("")
+  const [filterStatus, setFilterStatus] = useState("All Bookings")
+  const [editingRowId, setEditingRowId] = useState(null)
+  const [rowEditForm, setRowEditForm] = useState({})
+  const [activeTab, setActiveTab] = useState("table")
 
   useEffect(() => {
+    const stored = JSON.parse(localStorage.getItem("nexus_bookings") || "[]")
+    setAllBookings(stored)
     if (booking) {
       setEditForm({
         fullName: booking.guest.fullName,
@@ -28,30 +36,76 @@ const BookingConfirmation = () => {
     }
   }, [])
 
-  if (!booking) {
-    return (
-      <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", background: "#f8fafc", fontFamily: "sans-serif" }}>
-        <p style={{ fontSize: "48px" }}>🏨</p>
-        <h2 style={{ color: "#1a1a1a" }}>No booking found</h2>
-        <button onClick={() => navigate("/")}
-          style={{ marginTop: "16px", padding: "12px 28px", background: "#1a1a1a", color: "white", border: "none", borderRadius: "8px", cursor: "pointer", fontSize: "14px" }}>
-          Go Home
-        </button>
-      </div>
-    )
-  }
-
-  const { bookingId, bookedAt, hotel, payment } = booking
-
   const formatDate = (d) => {
     if (!d) return "—"
-    return new Date(d).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "long", year: "numeric" })
+    return new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })
   }
 
   const calcNights = (ci, co) => {
     if (!ci || !co) return 0
     const diff = new Date(co) - new Date(ci)
     return Math.max(0, Math.floor(diff / (1000 * 60 * 60 * 24)))
+  }
+
+  const filteredBookings = allBookings.filter(b => {
+    const q = searchQuery.toLowerCase()
+    const matchSearch =
+      b.guest.fullName.toLowerCase().includes(q) ||
+      b.guest.email.toLowerCase().includes(q) ||
+      b.guest.phone.includes(q)
+    const matchStatus = filterStatus === "All Bookings" || b.payment.status === filterStatus
+    return matchSearch && matchStatus
+  })
+
+  const handleExport = () => {
+    const headers = ["#", "Name", "Email", "Phone", "Hotel", "Check In", "Check Out", "Nights", "Amount", "Status", "Booking ID"]
+    const rows = filteredBookings.map((b, i) => [
+      i + 1, b.guest.fullName, b.guest.email, b.guest.phone,
+      b.hotel.name, b.stay.checkIn, b.stay.checkOut,
+      b.stay.nights, b.payment.totalAmount, b.payment.status, b.bookingId,
+    ])
+    const csv = [headers, ...rows].map(r => r.join(",")).join("\n")
+    const blob = new Blob([csv], { type: "text/csv" })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement("a")
+    a.href = url; a.download = "nexus_bookings.csv"; a.click()
+    URL.revokeObjectURL(url)
+  }
+
+  const startRowEdit = (b) => {
+    setEditingRowId(b.bookingId)
+    setRowEditForm({
+      fullName: b.guest.fullName, email: b.guest.email, phone: b.guest.phone,
+      checkIn: b.stay.checkIn, checkOut: b.stay.checkOut, status: b.payment.status,
+    })
+  }
+
+  const saveRowEdit = (bookingId) => {
+    const all = JSON.parse(localStorage.getItem("nexus_bookings") || "[]")
+    const idx = all.findIndex(b => b.bookingId === bookingId)
+    if (idx !== -1) {
+      const nights = calcNights(rowEditForm.checkIn, rowEditForm.checkOut)
+      const totalAmount = nights * parseInt(all[idx].hotel.pricePerNight)
+      all[idx] = {
+        ...all[idx],
+        guest: { ...all[idx].guest, fullName: rowEditForm.fullName, email: rowEditForm.email, phone: rowEditForm.phone },
+        stay: { ...all[idx].stay, checkIn: rowEditForm.checkIn, checkOut: rowEditForm.checkOut, nights },
+        payment: { ...all[idx].payment, status: rowEditForm.status, totalAmount },
+        lastEditedAt: new Date().toISOString(),
+      }
+      localStorage.setItem("nexus_bookings", JSON.stringify(all))
+      setAllBookings(all)
+      if (booking && booking.bookingId === bookingId) setBooking(all[idx])
+    }
+    setEditingRowId(null)
+  }
+
+  const deleteRow = (bookingId) => {
+    const all = JSON.parse(localStorage.getItem("nexus_bookings") || "[]")
+    const updated = all.filter(b => b.bookingId !== bookingId)
+    localStorage.setItem("nexus_bookings", JSON.stringify(updated))
+    setAllBookings(updated)
+    if (booking && booking.bookingId === bookingId) navigate("/")
   }
 
   const validateEdit = () => {
@@ -66,14 +120,12 @@ const BookingConfirmation = () => {
     return errs
   }
 
-  // ---- Save Edits ----
   const handleSaveEdit = () => {
+    if (!booking) return
     const errs = validateEdit()
     if (Object.keys(errs).length > 0) { setEditErrors(errs); return }
-
     const nights = calcNights(editForm.checkIn, editForm.checkOut)
-    const totalAmount = nights * parseInt(hotel.pricePerNight)
-
+    const totalAmount = nights * parseInt(booking.hotel.pricePerNight)
     const updatedBooking = {
       ...booking,
       guest: { fullName: editForm.fullName, email: editForm.email, phone: editForm.phone },
@@ -81,413 +133,455 @@ const BookingConfirmation = () => {
       payment: { ...booking.payment, method: editForm.payment, totalAmount },
       lastEditedAt: new Date().toISOString(),
     }
-
-    // Update in localStorage
     const all = JSON.parse(localStorage.getItem("nexus_bookings") || "[]")
-    const idx = all.findIndex(b => b.bookingId === bookingId)
+    const idx = all.findIndex(b => b.bookingId === booking.bookingId)
     if (idx !== -1) { all[idx] = updatedBooking; localStorage.setItem("nexus_bookings", JSON.stringify(all)) }
-
     setBooking(updatedBooking)
+    setAllBookings(all)
     setIsEditing(false)
     setSaveSuccess(true)
     setTimeout(() => setSaveSuccess(false), 3000)
   }
 
-  // ---- Cancel Booking ----
   const handleCancel = () => {
-    const updatedBooking = {
-      ...booking,
-      payment: { ...booking.payment, status: "Cancelled" },
-      cancelledAt: new Date().toISOString(),
-    }
+    if (!booking) return
+    const updatedBooking = { ...booking, payment: { ...booking.payment, status: "Cancelled" }, cancelledAt: new Date().toISOString() }
     const all = JSON.parse(localStorage.getItem("nexus_bookings") || "[]")
-    const idx = all.findIndex(b => b.bookingId === bookingId)
+    const idx = all.findIndex(b => b.bookingId === booking.bookingId)
     if (idx !== -1) { all[idx] = updatedBooking; localStorage.setItem("nexus_bookings", JSON.stringify(all)) }
-
     setBooking(updatedBooking)
+    setAllBookings(all)
     setIsCancelled(true)
     setShowCancelConfirm(false)
   }
 
-  // ---- Delete Booking ----
   const handleDelete = () => {
+    if (!booking) return
     const all = JSON.parse(localStorage.getItem("nexus_bookings") || "[]")
-    const updated = all.filter(b => b.bookingId !== bookingId)
+    const updated = all.filter(b => b.bookingId !== booking.bookingId)
     localStorage.setItem("nexus_bookings", JSON.stringify(updated))
     navigate("/")
   }
 
-  const nights = calcNights(
+  const nights = booking ? calcNights(
     isEditing ? editForm.checkIn : booking.stay.checkIn,
     isEditing ? editForm.checkOut : booking.stay.checkOut
-  )
-  const previewTotal = isEditing ? nights * parseInt(hotel.pricePerNight) : booking.payment.totalAmount
+  ) : 0
+  const previewTotal = booking
+    ? (isEditing ? nights * parseInt(booking.hotel.pricePerNight) : booking.payment.totalAmount)
+    : 0
 
-  // ---- Styles ----
-  const cardStyle = {
-    background: "white", borderRadius: "14px", overflow: "hidden",
-    marginBottom: "18px", boxShadow: "0 2px 16px rgba(0,0,0,0.07)",
-    border: "1px solid #f1f5f9",
+  const getAvatar = (name) => {
+    const parts = (name || "?").split(" ")
+    return (parts[0]?.[0] || "") + (parts[1]?.[0] || "")
+  }
+  const avatarColors = ["#7c3aed", "#db2777", "#ea580c", "#16a34a", "#0284c7", "#9333ea"]
+  const getAvatarColor = (name) => avatarColors[(name?.charCodeAt(0) || 0) % avatarColors.length]
+
+  const statusStyle = (status) => {
+    if (status === "Confirmed") return { bg: "rgba(22,163,74,0.12)", color: "#16a34a", border: "1px solid #16a34a44" }
+    if (status === "Cancelled") return { bg: "rgba(239,68,68,0.12)", color: "#ef4444", border: "1px solid #ef444444" }
+    return { bg: "rgba(234,179,8,0.12)", color: "#ca8a04", border: "1px solid #ca8a0444" }
   }
 
-  const cardHeaderStyle = {
-    background: "#1a1a1a", padding: "13px 22px",
-    display: "flex", alignItems: "center", gap: "8px",
+  // Dark table inputs
+  const inputRowStyle = {
+    background: "#1a2540", border: "1px solid #2a3a5a", borderRadius: "6px",
+    color: "white", fontSize: "12px", padding: "5px 8px", outline: "none",
+    fontFamily: "sans-serif", width: "100%", boxSizing: "border-box",
   }
 
-  const cardHeaderText = {
-    color: "#c9a96e", fontSize: "10px",
-    letterSpacing: "3px", textTransform: "uppercase",
-    fontWeight: "700", fontFamily: "sans-serif", margin: 0,
-  }
-
-  // Column table row
-  const TableRow = ({ icon, label, value, highlight }) => (
-    <div style={{
-      display: "grid", gridTemplateColumns: "32px 180px 1fr",
-      alignItems: "center", padding: "12px 22px",
-      borderBottom: "1px solid #f8fafc",
-      background: highlight ? "#faf7f2" : "white",
-    }}>
-      <span style={{ fontSize: "16px" }}>{icon}</span>
-      <span style={{ fontSize: "12px", fontWeight: "700", color: "#94a3b8", letterSpacing: "0.5px", textTransform: "uppercase" }}>{label}</span>
-      <span style={{ fontSize: "14px", fontWeight: "600", color: highlight ? "#c9a96e" : "#1a1a1a", textAlign: "right" }}>{value}</span>
-    </div>
-  )
-
-  const inputStyle = (err) => ({
-    width: "100%", padding: "9px 13px", border: `1px solid ${err ? "#ef4444" : "#e2e8f0"}`,
+  // White detail inputs
+  const inputDetailStyle = (err) => ({
+    width: "100%", padding: "10px 14px",
+    border: `1.5px solid ${err ? "#ef4444" : "#e2e8f0"}`,
     borderRadius: "8px", fontSize: "14px", outline: "none",
     fontFamily: "sans-serif", boxSizing: "border-box",
+    background: "white", color: "#1a1a1a",
+    transition: "border 0.2s",
   })
 
   const labelStyle = {
     fontSize: "11px", fontWeight: "700", letterSpacing: "1px",
-    textTransform: "uppercase", color: "#64748b",
-    display: "block", marginBottom: "5px",
+    textTransform: "uppercase", color: "#94a3b8",
+    display: "block", marginBottom: "6px",
   }
 
-  return (
-    <div style={{ minHeight: "100vh", background: "#f1f5f9", fontFamily: "sans-serif" }}>
+  // ---- White detail card ----
+  const dCardStyle = {
+    background: "white", borderRadius: "14px", overflow: "hidden",
+    marginBottom: "16px", border: "1px solid #e2e8f0",
+    boxShadow: "0 2px 12px rgba(0,0,0,0.06)",
+  }
 
-      {/* TOP NAV */}
-      <div style={{ background: "#1a1a1a", padding: "16px 40px", display: "flex", justifyContent: "space-between", alignItems: "center", position: "sticky", top: 0, zIndex: 100 }}>
+  const dCardHeader = (icon, title) => (
+    <div style={{ background: "#1a1a1a", padding: "13px 22px", display: "flex", alignItems: "center", gap: "10px" }}>
+      <span>{icon}</span>
+      <span style={{ color: "#c9a96e", fontSize: "10px", letterSpacing: "3px", textTransform: "uppercase", fontWeight: "700" }}>{title}</span>
+    </div>
+  )
+
+  // White TableRow
+  const DTableRow = ({ icon, label, value, highlight, last }) => (
+    <div style={{
+      display: "grid", gridTemplateColumns: "36px 1fr 1fr",
+      alignItems: "center", padding: "13px 22px",
+      borderBottom: last ? "none" : "1px solid #f1f5f9",
+      background: highlight ? "#faf7f2" : "white",
+    }}>
+      <span style={{ fontSize: "15px" }}>{icon}</span>
+      <span style={{ fontSize: "12px", fontWeight: "700", color: "#94a3b8", letterSpacing: "1px", textTransform: "uppercase" }}>{label}</span>
+      <span style={{ fontSize: "14px", fontWeight: "600", color: highlight ? "#c9a96e" : "#1a1a1a", textAlign: "right" }}>{value}</span>
+    </div>
+  )
+
+  return (
+    <div style={{ minHeight: "100vh", background: "#060d1a", fontFamily: "sans-serif" }}>
+
+      {/* ===== TOP NAV (dark) ===== */}
+      <div style={{
+        background: "linear-gradient(90deg,#060d1a,#0d1a2d)", padding: "16px 40px",
+        display: "flex", justifyContent: "space-between", alignItems: "center",
+        position: "sticky", top: 0, zIndex: 100, borderBottom: "1px solid #1a2a40",
+      }}>
         <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
           <div style={{
-            width: "36px", height: "36px",
-            background: "linear-gradient(135deg, #c9a96e, #a07840)",
+            width: "36px", height: "36px", background: "linear-gradient(135deg,#c9a96e,#a07840)",
             display: "flex", alignItems: "center", justifyContent: "center",
-            clipPath: "polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%)",
+            clipPath: "polygon(50% 0%,100% 25%,100% 75%,50% 100%,0% 75%,0% 25%)",
           }}>
-            <span style={{ color: "white", fontSize: "15px", fontFamily: "'Playfair Display', Georgia, serif", fontWeight: "700" }}>N</span>
+            <span style={{ color: "white", fontSize: "15px", fontFamily: "Georgia,serif", fontWeight: "700" }}>N</span>
           </div>
-          <span style={{ color: "white", fontFamily: "'Playfair Display', Georgia, serif", fontSize: "16px", letterSpacing: "5px" }}>NEXUS</span>
+          <span style={{ color: "white", fontFamily: "Georgia,serif", fontSize: "16px", letterSpacing: "5px" }}>NEXUS</span>
         </div>
-
-        <div style={{ display: "flex", gap: "10px" }}>
+        <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
           <button onClick={() => navigate(-1)}
-            style={{ background: "transparent", border: "1px solid #444", color: "#c9a96e", padding: "7px 18px", borderRadius: "4px", cursor: "pointer", fontSize: "12px", letterSpacing: "1px" }}>
+            style={{ background: "transparent", border: "1px solid #1a2a40", color: "#c9a96e", padding: "7px 18px", borderRadius: "4px", cursor: "pointer", fontSize: "12px" }}>
             ← Back
           </button>
-          {!isCancelled && !isEditing && (
+          {activeTab === "detail" && !isCancelled && !isEditing && (
             <button onClick={() => setIsEditing(true)}
-              style={{ background: "#c9a96e", border: "none", color: "#1a1a1a", padding: "7px 18px", borderRadius: "4px", cursor: "pointer", fontSize: "12px", fontWeight: "700", letterSpacing: "1px" }}>
+              style={{ background: "#1a1a1a", border: "1px solid #333", color: "white", padding: "7px 18px", borderRadius: "4px", cursor: "pointer", fontSize: "12px", fontWeight: "700" }}>
               ✏️ Edit
             </button>
           )}
         </div>
       </div>
 
-      <div style={{ maxWidth: "720px", margin: "32px auto", padding: "0 20px" }}>
-
-        {/* SUCCESS TOAST */}
-        {saveSuccess && (
-          <div style={{ background: "#dcfce7", border: "1px solid #86efac", borderRadius: "10px", padding: "12px 20px", marginBottom: "16px", display: "flex", alignItems: "center", gap: "10px" }}>
-            <span style={{ fontSize: "18px" }}>✅</span>
-            <span style={{ color: "#15803d", fontWeight: "600", fontSize: "14px" }}>Booking updated successfully!</span>
-          </div>
-        )}
-
-        {/* CANCELLED BANNER */}
-        {isCancelled && (
-          <div style={{ background: "#fee2e2", border: "1px solid #fca5a5", borderRadius: "10px", padding: "14px 20px", marginBottom: "16px", display: "flex", alignItems: "center", gap: "10px" }}>
-            <span style={{ fontSize: "20px" }}>❌</span>
-            <div>
-              <p style={{ margin: 0, fontWeight: "700", color: "#dc2626", fontSize: "15px" }}>Booking Cancelled</p>
-              <p style={{ margin: 0, color: "#ef4444", fontSize: "12px" }}>This booking has been cancelled. You may delete it below.</p>
-            </div>
-          </div>
-        )}
-
-        {/* STATUS HEADER CARD */}
-        <div style={{ background: "white", borderRadius: "14px", padding: "28px", textAlign: "center", marginBottom: "18px", boxShadow: "0 2px 16px rgba(0,0,0,0.07)", border: "1px solid #f1f5f9" }}>
-          <div style={{
-            width: "64px", height: "64px", borderRadius: "50%",
-            background: isCancelled ? "#fee2e2" : "#dcfce7",
-            display: "flex", alignItems: "center", justifyContent: "center",
-            margin: "0 auto 14px", fontSize: "28px",
-          }}>
-            {isCancelled ? "❌" : "✅"}
-          </div>
-          <h1 style={{ fontSize: "22px", fontFamily: "'Playfair Display', Georgia, serif", color: "#1a1a1a", margin: "0 0 6px" }}>
-            {isCancelled ? "Booking Cancelled" : "Booking Confirmed!"}
-          </h1>
-          <p style={{ color: "#64748b", fontSize: "13px", margin: "0 0 14px" }}>
-            {isCancelled ? "Your booking has been cancelled." : "Your reservation is active and confirmed."}
-          </p>
-          <div style={{ display: "inline-flex", alignItems: "center", gap: "10px", background: "#faf7f2", border: "1px solid #f0e8d8", borderRadius: "8px", padding: "8px 20px" }}>
-            <span style={{ fontSize: "11px", color: "#999", textTransform: "uppercase", letterSpacing: "1px" }}>Booking ID</span>
-            <span style={{ fontSize: "15px", fontWeight: "700", color: "#c9a96e" }}>{bookingId}</span>
-          </div>
-          <p style={{ color: "#94a3b8", fontSize: "12px", marginTop: "10px" }}>Booked on {formatDate(bookedAt)}</p>
-          {booking.lastEditedAt && (
-            <p style={{ color: "#94a3b8", fontSize: "11px", marginTop: "4px" }}>Last edited: {formatDate(booking.lastEditedAt)}</p>
-          )}
-        </div>
-
-        {/* ========== EDIT MODE ========== */}
-        {isEditing ? (
-          <div style={{ background: "white", borderRadius: "14px", overflow: "hidden", marginBottom: "18px", boxShadow: "0 2px 16px rgba(0,0,0,0.07)" }}>
-            <div style={{ background: "#1a1a1a", padding: "14px 22px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <p style={{ ...cardHeaderText, color: "#c9a96e" }}>✏️ Edit Booking Details</p>
-              <button onClick={() => { setIsEditing(false); setEditErrors({}) }}
-                style={{ background: "transparent", border: "1px solid #555", color: "#aaa", padding: "5px 14px", borderRadius: "4px", cursor: "pointer", fontSize: "12px" }}>
-                Cancel Edit
-              </button>
-            </div>
-
-            <div style={{ padding: "24px" }}>
-
-              {/* Guest Info */}
-              <p style={{ fontSize: "11px", fontWeight: "700", color: "#c9a96e", textTransform: "uppercase", letterSpacing: "2px", marginBottom: "16px" }}>Guest Information</p>
-
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "14px", marginBottom: "4px" }}>
-                <div>
-                  <label style={labelStyle}>Full Name</label>
-                  <input value={editForm.fullName} onChange={e => { setEditForm({ ...editForm, fullName: e.target.value }); setEditErrors({ ...editErrors, fullName: "" }) }}
-                    style={inputStyle(editErrors.fullName)} placeholder="Full Name" />
-                  {editErrors.fullName && <p style={{ color: "#ef4444", fontSize: "11px", marginTop: "3px" }}>⚠ {editErrors.fullName}</p>}
-                </div>
-                <div>
-                  <label style={labelStyle}>Phone</label>
-                  <input value={editForm.phone} maxLength={10}
-                    onChange={e => { setEditForm({ ...editForm, phone: e.target.value.replace(/\D/, "") }); setEditErrors({ ...editErrors, phone: "" }) }}
-                    style={inputStyle(editErrors.phone)} placeholder="10-digit phone" />
-                  {editErrors.phone && <p style={{ color: "#ef4444", fontSize: "11px", marginTop: "3px" }}>⚠ {editErrors.phone}</p>}
-                </div>
-              </div>
-
-              <div style={{ marginBottom: "16px" }}>
-                <label style={labelStyle}>Email</label>
-                <input value={editForm.email} onChange={e => { setEditForm({ ...editForm, email: e.target.value }); setEditErrors({ ...editErrors, email: "" }) }}
-                  style={inputStyle(editErrors.email)} placeholder="Email address" />
-                {editErrors.email && <p style={{ color: "#ef4444", fontSize: "11px", marginTop: "3px" }}>⚠ {editErrors.email}</p>}
-              </div>
-
-              {/* Dates */}
-              <p style={{ fontSize: "11px", fontWeight: "700", color: "#c9a96e", textTransform: "uppercase", letterSpacing: "2px", margin: "20px 0 16px" }}>Stay Dates</p>
-
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "14px", marginBottom: "16px" }}>
-                <div>
-                  <label style={labelStyle}>Check-In</label>
-                  <input type="date" value={editForm.checkIn}
-                    onChange={e => { setEditForm({ ...editForm, checkIn: e.target.value }); setEditErrors({ ...editErrors, checkIn: "" }) }}
-                    style={inputStyle(editErrors.checkIn)} />
-                  {editErrors.checkIn && <p style={{ color: "#ef4444", fontSize: "11px", marginTop: "3px" }}>⚠ {editErrors.checkIn}</p>}
-                </div>
-                <div>
-                  <label style={labelStyle}>Check-Out</label>
-                  <input type="date" value={editForm.checkOut}
-                    onChange={e => { setEditForm({ ...editForm, checkOut: e.target.value }); setEditErrors({ ...editErrors, checkOut: "" }) }}
-                    style={inputStyle(editErrors.checkOut)} />
-                  {editErrors.checkOut && <p style={{ color: "#ef4444", fontSize: "11px", marginTop: "3px" }}>⚠ {editErrors.checkOut}</p>}
-                </div>
-              </div>
-
-              {/* Live nights preview */}
-              {nights > 0 && (
-                <div style={{ background: "#faf7f2", border: "1px solid #f0e8d8", borderRadius: "8px", padding: "10px 16px", marginBottom: "20px", display: "flex", justifyContent: "space-between" }}>
-                  <span style={{ fontSize: "13px", color: "#666" }}>🌙 {nights} night{nights > 1 ? "s" : ""}</span>
-                  <span style={{ fontSize: "13px", fontWeight: "700", color: "#1a1a1a" }}>₹{hotel.pricePerNight} × {nights} = ₹{previewTotal.toLocaleString()}</span>
-                </div>
-              )}
-
-              {/* Payment Method */}
-              <p style={{ fontSize: "11px", fontWeight: "700", color: "#c9a96e", textTransform: "uppercase", letterSpacing: "2px", marginBottom: "12px" }}>Payment Method</p>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px", marginBottom: "24px" }}>
-                {[
-                  { value: "credit_card", label: "💳 Credit Card" },
-                  { value: "debit_card", label: "🏦 Debit Card" },
-                  { value: "upi", label: "📱 UPI" },
-                  { value: "net_banking", label: "🌐 Net Banking" },
-                ].map(opt => (
-                  <div key={opt.value} onClick={() => setEditForm({ ...editForm, payment: opt.value })}
-                    style={{
-                      padding: "10px 14px", borderRadius: "8px", cursor: "pointer", fontSize: "13px",
-                      border: editForm.payment === opt.value ? "2px solid #c9a96e" : "1px solid #e2e8f0",
-                      background: editForm.payment === opt.value ? "#faf7f2" : "white",
-                      fontWeight: editForm.payment === opt.value ? "700" : "400",
-                      color: editForm.payment === opt.value ? "#1a1a1a" : "#555",
-                      transition: "all 0.15s", userSelect: "none",
-                    }}>
-                    {opt.label}
-                  </div>
-                ))}
-              </div>
-
-              <button onClick={handleSaveEdit}
-                style={{ width: "100%", padding: "13px", background: "#c9a96e", border: "none", borderRadius: "10px", color: "#1a1a1a", fontSize: "14px", fontWeight: "700", letterSpacing: "2px", textTransform: "uppercase", cursor: "pointer" }}>
-                💾 Save Changes
-              </button>
-            </div>
-          </div>
-
-        ) : (
-          /* ========== VIEW MODE — COLUMN FORMAT ========== */
-          <>
-            {/* Hotel Card */}
-            <div style={cardStyle}>
-              <div style={cardHeaderStyle}>
-                <span style={{ fontSize: "14px" }}>🏨</span>
-                <p style={cardHeaderText}>Hotel Details</p>
-              </div>
-              <TableRow icon="🏷️" label="Hotel Name" value={hotel.name} />
-              <TableRow icon="⭐" label="Category" value={"★".repeat(hotel.stars) + " Star"} />
-              <TableRow icon="📍" label="Distance" value={hotel.distance} />
-              <TableRow icon="🌟" label="Rating" value={`${hotel.rating} / 5.0`} />
-              <TableRow icon="🏙️" label="City" value={hotel.city?.charAt(0).toUpperCase() + hotel.city?.slice(1)} />
-            </div>
-
-            {/* Guest Card */}
-            <div style={cardStyle}>
-              <div style={cardHeaderStyle}>
-                <span style={{ fontSize: "14px" }}>👤</span>
-                <p style={cardHeaderText}>Guest Details</p>
-              </div>
-              <TableRow icon="👤" label="Full Name" value={booking.guest.fullName} />
-              <TableRow icon="📧" label="Email" value={booking.guest.email} />
-              <TableRow icon="📞" label="Phone" value={booking.guest.phone} />
-            </div>
-
-            {/* Stay Card */}
-            <div style={cardStyle}>
-              <div style={cardHeaderStyle}>
-                <span style={{ fontSize: "14px" }}>📅</span>
-                <p style={cardHeaderText}>Stay Details</p>
-              </div>
-              <TableRow icon="📅" label="Check-In" value={formatDate(booking.stay.checkIn)} />
-              <TableRow icon="📅" label="Check-Out" value={formatDate(booking.stay.checkOut)} />
-              <TableRow icon="🌙" label="Total Nights" value={`${booking.stay.nights} night${booking.stay.nights > 1 ? "s" : ""}`} />
-            </div>
-
-            {/* Payment Card */}
-            <div style={cardStyle}>
-              <div style={cardHeaderStyle}>
-                <span style={{ fontSize: "14px" }}>💳</span>
-                <p style={cardHeaderText}>Payment Details</p>
-              </div>
-              <TableRow icon="💳" label="Payment Method" value={booking.payment.method.replace(/_/g, " ").toUpperCase()} />
-              <TableRow icon="💰" label="Price / Night" value={`₹${parseInt(hotel.pricePerNight).toLocaleString()}`} />
-              <TableRow icon="🌙" label="Nights" value={booking.stay.nights} />
-              <TableRow icon="📊" label="Status"
-                value={
-                  <span style={{
-                    padding: "3px 12px", borderRadius: "20px", fontSize: "12px", fontWeight: "700",
-                    background: isCancelled ? "#fee2e2" : "#dcfce7",
-                    color: isCancelled ? "#dc2626" : "#16a34a",
-                  }}>
-                    {booking.payment.status}
-                  </span>
-                }
-              />
-              <div style={{ display: "grid", gridTemplateColumns: "32px 180px 1fr", alignItems: "center", padding: "14px 22px", background: "#1a1a1a", borderRadius: "0 0 14px 14px" }}>
-                <span style={{ fontSize: "16px" }}>💎</span>
-                <span style={{ fontSize: "12px", fontWeight: "700", color: "#c9a96e", letterSpacing: "0.5px", textTransform: "uppercase" }}>Total Amount</span>
-                <span style={{ fontSize: "22px", fontWeight: "700", color: "white", textAlign: "right" }}>₹{booking.payment.totalAmount.toLocaleString()}</span>
-              </div>
-            </div>
-          </>
-        )}
-
-        {/* JSON Viewer */}
-        <details style={{ background: "white", borderRadius: "12px", padding: "14px 20px", marginBottom: "18px", boxShadow: "0 2px 10px rgba(0,0,0,0.05)", border: "1px solid #f1f5f9" }}>
-          <summary style={{ fontWeight: "700", fontSize: "12px", color: "#94a3b8", letterSpacing: "1px", textTransform: "uppercase", cursor: "pointer" }}>
-            🗂 View Raw JSON Data
-          </summary>
-          <pre style={{ marginTop: "14px", background: "#0f172a", borderRadius: "8px", padding: "16px", fontSize: "12px", overflowX: "auto", color: "#7dd3fc", lineHeight: "1.6" }}>
-            {JSON.stringify(booking, null, 2)}
-          </pre>
-        </details>
-
-        {/* ACTION BUTTONS */}
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "12px", paddingBottom: "40px" }}>
-          <button onClick={() => navigate("/")}
-            style={{ padding: "13px", background: "white", border: "2px solid #1a1a1a", borderRadius: "10px", color: "#1a1a1a", fontSize: "13px", fontWeight: "700", cursor: "pointer" }}>
-            🏠 Home
+      {/* ===== TABS ===== */}
+      <div style={{ background: "#091221", borderBottom: "1px solid #1a2a40", display: "flex" }}>
+        {[
+          { key: "table", label: "📋 All Bookings" },
+      
+        ].map(tab => (
+          <button key={tab.key} onClick={() => setActiveTab(tab.key)}
+            style={{
+              padding: "14px 32px", background: "transparent", border: "none",
+              borderBottom: activeTab === tab.key ? "2px solid #c9a96e" : "2px solid transparent",
+              color: activeTab === tab.key ? "#c9a96e" : "#4a6080",
+              fontSize: "12px", fontWeight: "700", letterSpacing: "2px",
+              textTransform: "uppercase", cursor: "pointer",
+            }}>
+            {tab.label}
           </button>
-          <button onClick={() => window.print()}
-            style={{ padding: "13px", background: "#1a1a1a", border: "none", borderRadius: "10px", color: "#c9a96e", fontSize: "13px", fontWeight: "700", cursor: "pointer" }}>
-            🖨 Print
-          </button>
-          {!isCancelled ? (
-            <button onClick={() => setShowCancelConfirm(true)}
-              style={{ padding: "13px", background: "#fff7ed", border: "2px solid #f97316", borderRadius: "10px", color: "#ea580c", fontSize: "13px", fontWeight: "700", cursor: "pointer" }}>
-              🚫 Cancel
-            </button>
-          ) : (
-            <button onClick={() => setShowDeleteConfirm(true)}
-              style={{ padding: "13px", background: "#fee2e2", border: "2px solid #ef4444", borderRadius: "10px", color: "#dc2626", fontSize: "13px", fontWeight: "700", cursor: "pointer" }}>
-              🗑 Delete
-            </button>
-          )}
-        </div>
+        ))}
       </div>
 
-      {/* ===== CANCEL CONFIRM POPUP ===== */}
+      {/* ===================== TABLE TAB (dark) ===================== */}
+      {activeTab === "table" && (
+        <div style={{ padding: "28px 32px" }}>
+
+          {/* Toolbar */}
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px", gap: "16px", flexWrap: "wrap" }}>
+            <div style={{ position: "relative", flex: 1, maxWidth: "340px" }}>
+              <span style={{ position: "absolute", left: "12px", top: "50%", transform: "translateY(-50%)", color: "#4a6080", fontSize: "14px" }}>🔍</span>
+              <input type="text" placeholder="Search by name, email or phone..."
+                value={searchQuery} onChange={e => setSearchQuery(e.target.value)}
+                style={{ width: "100%", padding: "10px 14px 10px 36px", background: "#0d1a2d", border: "1px solid #1a2a40", borderRadius: "8px", color: "white", fontSize: "13px", outline: "none", fontFamily: "sans-serif", boxSizing: "border-box" }} />
+            </div>
+            <div style={{ display: "flex", gap: "12px", alignItems: "center" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "8px", background: "#0d1a2d", border: "1px solid #1a2a40", borderRadius: "8px", padding: "8px 14px" }}>
+                <span style={{ color: "#4a6080", fontSize: "13px" }}>▼</span>
+                <select value={filterStatus} onChange={e => setFilterStatus(e.target.value)}
+                  style={{ background: "transparent", border: "none", color: "white", fontSize: "13px", outline: "none", cursor: "pointer", fontFamily: "sans-serif" }}>
+                  <option value="All Bookings" style={{ background: "#0d1a2d" }}>All Bookings</option>
+                  <option value="Confirmed" style={{ background: "#0d1a2d" }}>Confirmed</option>
+                  <option value="Cancelled" style={{ background: "#0d1a2d" }}>Cancelled</option>
+                  <option value="Pending" style={{ background: "#0d1a2d" }}>Pending</option>
+                </select>
+              </div>
+              <button onClick={handleExport}
+                style={{ background: "#7c3aed", border: "none", color: "white", padding: "10px 20px", borderRadius: "8px", cursor: "pointer", fontSize: "13px", fontWeight: "700" }}>
+                ↓ Export
+              </button>
+            </div>
+          </div>
+
+          {/* Table */}
+          <div style={{ background: "#0d1a2d", borderRadius: "14px", overflow: "hidden", border: "1px solid #1a2a40", overflowX: "auto" }}>
+            <div style={{ display: "grid", gridTemplateColumns: "50px 160px 180px 140px 160px 110px 110px 80px 110px 120px 160px", padding: "14px 16px", background: "#091221", borderBottom: "1px solid #1a2a40", minWidth: "1380px" }}>
+              {["#", "User", "Email", "Phone", "Hotel", "Check In", "Check Out", "Guests", "Amount", "Status", "Actions"].map((h, i) => (
+                <span key={h} style={{ fontSize: "11px", fontWeight: "700", letterSpacing: "1.5px", color: "#4a6080", textTransform: "uppercase", textAlign: i === 0 ? "center" : "left", whiteSpace: "nowrap" }}>{h}</span>
+              ))}
+            </div>
+
+            {filteredBookings.length === 0 && (
+              <div style={{ textAlign: "center", padding: "60px 20px", color: "#4a6080" }}>
+                <div style={{ fontSize: "48px", marginBottom: "12px" }}>📋</div>
+                <p>No bookings found</p>
+              </div>
+            )}
+
+            <div style={{ minWidth: "1380px" }}>
+              {filteredBookings.map((b, idx) => {
+                const isEditingThis = editingRowId === b.bookingId
+                const st = statusStyle(b.payment.status)
+                const isCurrentBooking = booking && booking.bookingId === b.bookingId
+
+                return (
+                  <div key={b.bookingId}
+                    style={{
+                      display: "grid", gridTemplateColumns: "50px 160px 180px 140px 160px 110px 110px 80px 110px 120px 160px",
+                      padding: "14px 16px", alignItems: "center",
+                      borderBottom: idx < filteredBookings.length - 1 ? "1px solid #0d1526" : "none",
+                      background: isCurrentBooking ? "rgba(201,169,110,0.05)" : "transparent",
+                    }}
+                    onMouseEnter={e => { if (!isCurrentBooking) e.currentTarget.style.background = "rgba(255,255,255,0.02)" }}
+                    onMouseLeave={e => { e.currentTarget.style.background = isCurrentBooking ? "rgba(201,169,110,0.05)" : "transparent" }}
+                  >
+                    <span style={{ fontSize: "13px", color: "#4a6080", textAlign: "center", fontWeight: "600" }}>{idx + 1}</span>
+
+                    <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                      <div style={{ width: "32px", height: "32px", borderRadius: "50%", background: getAvatarColor(b.guest.fullName), display: "flex", alignItems: "center", justifyContent: "center", fontSize: "11px", fontWeight: "700", color: "white", flexShrink: 0, textTransform: "uppercase" }}>
+                        {getAvatar(b.guest.fullName)}
+                      </div>
+                      {isEditingThis
+                        ? <input value={rowEditForm.fullName} onChange={e => setRowEditForm({ ...rowEditForm, fullName: e.target.value })} style={{ ...inputRowStyle, width: "100px" }} />
+                        : <span style={{ fontSize: "13px", color: "white", fontWeight: "600", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                            {b.guest.fullName}
+                            {isCurrentBooking && <span style={{ marginLeft: "4px", fontSize: "9px", background: "#c9a96e", color: "#060d1a", padding: "1px 5px", borderRadius: "3px", fontWeight: "700" }}>YOU</span>}
+                          </span>
+                      }
+                    </div>
+
+                    {isEditingThis
+                      ? <input value={rowEditForm.email} onChange={e => setRowEditForm({ ...rowEditForm, email: e.target.value })} style={inputRowStyle} />
+                      : <span style={{ fontSize: "12px", color: "#64748b", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{b.guest.email}</span>
+                    }
+
+                    {isEditingThis
+                      ? <input value={rowEditForm.phone} maxLength={10} onChange={e => setRowEditForm({ ...rowEditForm, phone: e.target.value.replace(/\D/, "") })} style={inputRowStyle} />
+                      : <span style={{ fontSize: "12px", color: "#64748b" }}>+91 {b.guest.phone}</span>
+                    }
+
+                    <span style={{ fontSize: "12px", color: "#e2e8f0", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{b.hotel.name}</span>
+
+                    {isEditingThis
+                      ? <input type="date" value={rowEditForm.checkIn} onChange={e => setRowEditForm({ ...rowEditForm, checkIn: e.target.value })} style={{ ...inputRowStyle, colorScheme: "dark" }} />
+                      : <span style={{ fontSize: "12px", color: "#e2e8f0" }}>{formatDate(b.stay.checkIn)}</span>
+                    }
+
+                    {isEditingThis
+                      ? <input type="date" value={rowEditForm.checkOut} onChange={e => setRowEditForm({ ...rowEditForm, checkOut: e.target.value })} style={{ ...inputRowStyle, colorScheme: "dark" }} />
+                      : <span style={{ fontSize: "12px", color: "#e2e8f0" }}>{formatDate(b.stay.checkOut)}</span>
+                    }
+
+                    <span style={{ fontSize: "12px", color: "#e2e8f0", textAlign: "center" }}>{b.stay.nights}</span>
+                    <span style={{ fontSize: "13px", color: "white", fontWeight: "700" }}>₹{b.payment.totalAmount.toLocaleString()}</span>
+
+                    {isEditingThis
+                      ? <select value={rowEditForm.status} onChange={e => setRowEditForm({ ...rowEditForm, status: e.target.value })} style={{ ...inputRowStyle, padding: "5px 6px" }}>
+                          <option value="Confirmed">Confirmed</option>
+                          <option value="Pending">Pending</option>
+                          <option value="Cancelled">Cancelled</option>
+                        </select>
+                      : <span style={{ display: "inline-block", padding: "4px 10px", borderRadius: "20px", fontSize: "11px", fontWeight: "700", background: st.bg, color: st.color, border: st.border, whiteSpace: "nowrap" }}>
+                          {b.payment.status}
+                        </span>
+                    }
+
+                    <div style={{ display: "flex", gap: "6px" }}>
+                      {isEditingThis ? (
+                        <>
+                          <button onClick={() => saveRowEdit(b.bookingId)} style={{ padding: "5px 10px", background: "#16a34a", border: "none", borderRadius: "6px", color: "white", fontSize: "11px", fontWeight: "700", cursor: "pointer" }}>✓</button>
+                          <button onClick={() => setEditingRowId(null)} style={{ padding: "5px 10px", background: "#374151", border: "none", borderRadius: "6px", color: "white", fontSize: "11px", cursor: "pointer" }}>✕</button>
+                        </>
+                      ) : (
+                        <>
+                          <button onClick={() => startRowEdit(b)} style={{ padding: "5px 12px", background: "#3b82f6", border: "none", borderRadius: "6px", color: "white", fontSize: "11px", fontWeight: "700", cursor: "pointer" }}>✏️ Edit</button>
+                          <button onClick={() => deleteRow(b.bookingId)} style={{ padding: "5px 12px", background: "#ef4444", border: "none", borderRadius: "6px", color: "white", fontSize: "11px", fontWeight: "700", cursor: "pointer" }}>🗑 Delete</button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+
+          {filteredBookings.length > 0 && (
+            <div style={{ marginTop: "14px", display: "flex", justifyContent: "space-between" }}>
+              <span style={{ color: "#4a6080", fontSize: "12px" }}>Showing {filteredBookings.length} of {allBookings.length} bookings</span>
+              <span style={{ color: "#4a6080", fontSize: "12px" }}>Total: ₹{filteredBookings.reduce((s, b) => s + (b.payment.totalAmount || 0), 0).toLocaleString()}</span>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ===================== DETAIL TAB (WHITE) ===================== */}
+      {activeTab === "detail" && (
+        <div style={{ background: "#f1f5f9", minHeight: "calc(100vh - 113px)" }}>
+          <div style={{ maxWidth: "720px", margin: "0 auto", padding: "32px 20px" }}>
+
+            {!booking ? (
+              <div style={{ textAlign: "center", padding: "80px 20px", color: "#94a3b8" }}>
+                <div style={{ fontSize: "48px", marginBottom: "12px" }}>🎫</div>
+                <p>No booking selected.</p>
+                <button onClick={() => navigate("/")} style={{ marginTop: "16px", padding: "12px 28px", background: "#1a1a1a", color: "white", border: "none", borderRadius: "8px", cursor: "pointer", fontWeight: "700" }}>Book Now</button>
+              </div>
+            ) : (
+              <>
+                {/* Toast */}
+                {saveSuccess && (
+                  <div style={{ background: "#dcfce7", border: "1px solid #86efac", borderRadius: "10px", padding: "12px 20px", marginBottom: "16px", display: "flex", gap: "10px", alignItems: "center" }}>
+                    <span>✅</span>
+                    <span style={{ color: "#15803d", fontWeight: "600", fontSize: "14px" }}>Booking updated successfully!</span>
+                  </div>
+                )}
+
+                {/* Cancelled Banner */}
+                {isCancelled && (
+                  <div style={{ background: "#fee2e2", border: "1px solid #fca5a5", borderRadius: "10px", padding: "14px 20px", marginBottom: "16px", display: "flex", gap: "10px", alignItems: "center" }}>
+                    <span style={{ fontSize: "20px" }}>❌</span>
+                    <div>
+                      <p style={{ margin: 0, fontWeight: "700", color: "#dc2626" }}>Booking Cancelled</p>
+                      <p style={{ margin: 0, color: "#ef4444", fontSize: "12px" }}>This booking has been cancelled.</p>
+                    </div>
+                  </div>
+                )}
+
+                {/* Status Header — white card */}
+                <div style={{ background: "white", borderRadius: "14px", padding: "28px", textAlign: "center", marginBottom: "16px", border: "1px solid #e2e8f0", boxShadow: "0 2px 12px rgba(0,0,0,0.06)" }}>
+                  <div style={{ width: "64px", height: "64px", borderRadius: "50%", background: isCancelled ? "#fee2e2" : "#dcfce7", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 14px", fontSize: "28px" }}>
+                    {isCancelled ? "❌" : "✅"}
+                  </div>
+                  <h1 style={{ fontSize: "22px", fontFamily: "'Playfair Display',Georgia,serif", color: "#1a1a1a", margin: "0 0 6px" }}>
+                    {isCancelled ? "Booking Cancelled" : "Booking Confirmed!"}
+                  </h1>
+                  <p style={{ color: "#64748b", fontSize: "13px", margin: "0 0 16px" }}>
+                    {isCancelled ? "Your booking has been cancelled." : "Your reservation is active and confirmed."}
+                  </p>
+                  <div style={{ display: "inline-flex", alignItems: "center", gap: "10px", background: "#faf7f2", border: "1px solid #f0e8d8", borderRadius: "8px", padding: "8px 20px" }}>
+                    <span style={{ fontSize: "11px", color: "#999", textTransform: "uppercase", letterSpacing: "1px" }}>Booking ID</span>
+                    <span style={{ fontSize: "15px", fontWeight: "700", color: "#c9a96e" }}>{booking.bookingId}</span>
+                  </div>
+                  <p style={{ color: "#94a3b8", fontSize: "12px", marginTop: "10px" }}>Booked on {formatDate(booking.bookedAt)}</p>
+                  {booking.lastEditedAt && <p style={{ color: "#94a3b8", fontSize: "11px" }}>Last edited: {formatDate(booking.lastEditedAt)}</p>}
+                </div>
+
+                {/* EDIT MODE — white */}
+                {isEditing ? (
+                  <div style={{ ...dCardStyle, marginBottom: "16px" }}>
+                    <div style={{ background: "#1a1a1a", padding: "14px 22px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                      <span style={{ color: "#c9a96e", fontSize: "10px", letterSpacing: "3px", textTransform: "uppercase", fontWeight: "700" }}>✏️ Edit Booking</span>
+                      <button onClick={() => { setIsEditing(false); setEditErrors({}) }}
+                        style={{ background: "transparent", border: "1px solid #444", color: "#aaa", padding: "5px 14px", borderRadius: "4px", cursor: "pointer", fontSize: "12px" }}>
+                        Cancel
+                      </button>
+                    </div>
+                    <div style={{ padding: "24px", background: "white" }}>
+                      <p style={{ fontSize: "11px", fontWeight: "700", color: "#c9a96e", textTransform: "uppercase", letterSpacing: "2px", marginBottom: "14px" }}>Guest Info</p>
+                      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px", marginBottom: "4px" }}>
+                        <div>
+                          <label style={labelStyle}>Full Name</label>
+                          <input value={editForm.fullName} onChange={e => { setEditForm({ ...editForm, fullName: e.target.value }); setEditErrors({ ...editErrors, fullName: "" }) }} style={inputDetailStyle(editErrors.fullName)} placeholder="Full Name" />
+                          {editErrors.fullName && <p style={{ color: "#ef4444", fontSize: "11px", marginTop: "3px" }}>⚠ {editErrors.fullName}</p>}
+                        </div>
+                        <div>
+                          <label style={labelStyle}>Phone</label>
+                          <input value={editForm.phone} maxLength={10} onChange={e => { setEditForm({ ...editForm, phone: e.target.value.replace(/\D/, "") }); setEditErrors({ ...editErrors, phone: "" }) }} style={inputDetailStyle(editErrors.phone)} placeholder="Phone" />
+                          {editErrors.phone && <p style={{ color: "#ef4444", fontSize: "11px", marginTop: "3px" }}>⚠ {editErrors.phone}</p>}
+                        </div>
+                      </div>
+                      <div style={{ marginBottom: "16px" }}>
+                        <label style={labelStyle}>Email</label>
+                        <input value={editForm.email} onChange={e => { setEditForm({ ...editForm, email: e.target.value }); setEditErrors({ ...editErrors, email: "" }) }} style={inputDetailStyle(editErrors.email)} placeholder="Email" />
+                        {editErrors.email && <p style={{ color: "#ef4444", fontSize: "11px", marginTop: "3px" }}>⚠ {editErrors.email}</p>}
+                      </div>
+
+                      <p style={{ fontSize: "11px", fontWeight: "700", color: "#c9a96e", textTransform: "uppercase", letterSpacing: "2px", margin: "20px 0 14px" }}>Stay Dates</p>
+                      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px", marginBottom: "16px" }}>
+                        <div>
+                          <label style={labelStyle}>Check-In</label>
+                          <input type="date" value={editForm.checkIn} onChange={e => { setEditForm({ ...editForm, checkIn: e.target.value }); setEditErrors({ ...editErrors, checkIn: "" }) }} style={inputDetailStyle(editErrors.checkIn)} />
+                          {editErrors.checkIn && <p style={{ color: "#ef4444", fontSize: "11px", marginTop: "3px" }}>⚠ {editErrors.checkIn}</p>}
+                        </div>
+                        <div>
+                          <label style={labelStyle}>Check-Out</label>
+                          <input type="date" value={editForm.checkOut} onChange={e => { setEditForm({ ...editForm, checkOut: e.target.value }); setEditErrors({ ...editErrors, checkOut: "" }) }} style={inputDetailStyle(editErrors.checkOut)} />
+                          {editErrors.checkOut && <p style={{ color: "#ef4444", fontSize: "11px", marginTop: "3px" }}>⚠ {editErrors.checkOut}</p>}
+                        </div>
+                      </div>
+
+                      {nights > 0 && (
+                        <div style={{ background: "#faf7f2", border: "1px solid #f0e8d8", borderRadius: "8px", padding: "10px 16px", marginBottom: "20px", display: "flex", justifyContent: "space-between" }}>
+                          <span style={{ fontSize: "13px", color: "#666" }}>🌙 {nights} night{nights > 1 ? "s" : ""}</span>
+                          <span style={{ fontSize: "13px", fontWeight: "700", color: "#1a1a1a" }}>₹{previewTotal.toLocaleString()}</span>
+                        </div>
+                      )}
+
+                      
+
+                     
+                    </div>
+                  </div>
+
+                ) : (
+               
+                  <>
+                   
+
+                    
+
+                   
+
+                  
+                  </>
+                )}
+
+              
+              
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* CANCEL CONFIRM */}
       {showCancelConfirm && (
-        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.6)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 200 }}
-          onClick={() => setShowCancelConfirm(false)}>
-          <div style={{ background: "white", borderRadius: "16px", padding: "32px", maxWidth: "380px", width: "90%", textAlign: "center", boxShadow: "0 20px 60px rgba(0,0,0,0.3)" }}
-            onClick={e => e.stopPropagation()}>
+        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.6)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 200 }} onClick={() => setShowCancelConfirm(false)}>
+          <div style={{ background: "white", borderRadius: "16px", padding: "32px", maxWidth: "380px", width: "90%", textAlign: "center", boxShadow: "0 20px 60px rgba(0,0,0,0.3)" }} onClick={e => e.stopPropagation()}>
             <div style={{ fontSize: "48px", marginBottom: "12px" }}>🚫</div>
-            <h3 style={{ fontSize: "18px", color: "#1a1a1a", marginBottom: "8px" }}>Cancel Booking?</h3>
-            <p style={{ color: "#64748b", fontSize: "13px", marginBottom: "24px" }}>
-              Are you sure you want to cancel <b>{hotel.name}</b>? This action cannot be undone.
-            </p>
+            <h3 style={{ color: "#1a1a1a", marginBottom: "8px" }}>Cancel Booking?</h3>
+            <p style={{ color: "#64748b", fontSize: "13px", marginBottom: "24px" }}>Cancel <b>{booking?.hotel?.name}</b>? This cannot be undone.</p>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
-              <button onClick={() => setShowCancelConfirm(false)}
-                style={{ padding: "11px", background: "white", border: "2px solid #e2e8f0", borderRadius: "8px", color: "#64748b", fontSize: "13px", fontWeight: "600", cursor: "pointer" }}>
-                Keep Booking
-              </button>
-              <button onClick={handleCancel}
-                style={{ padding: "11px", background: "#ef4444", border: "none", borderRadius: "8px", color: "white", fontSize: "13px", fontWeight: "700", cursor: "pointer" }}>
-                Yes, Cancel
-              </button>
+              <button onClick={() => setShowCancelConfirm(false)} style={{ padding: "11px", background: "white", border: "2px solid #e2e8f0", borderRadius: "8px", color: "#64748b", cursor: "pointer", fontWeight: "600" }}>Keep It</button>
+              <button onClick={handleCancel} style={{ padding: "11px", background: "#1a1a1a", border: "none", borderRadius: "8px", color: "white", fontWeight: "700", cursor: "pointer" }}>Yes, Cancel</button>
             </div>
           </div>
         </div>
       )}
 
-      {/* ===== DELETE CONFIRM POPUP ===== */}
+      {/* DELETE CONFIRM */}
       {showDeleteConfirm && (
-        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.6)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 200 }}
-          onClick={() => setShowDeleteConfirm(false)}>
-          <div style={{ background: "white", borderRadius: "16px", padding: "32px", maxWidth: "380px", width: "90%", textAlign: "center", boxShadow: "0 20px 60px rgba(0,0,0,0.3)" }}
-            onClick={e => e.stopPropagation()}>
+        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.6)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 200 }} onClick={() => setShowDeleteConfirm(false)}>
+          <div style={{ background: "white", borderRadius: "16px", padding: "32px", maxWidth: "380px", width: "90%", textAlign: "center", boxShadow: "0 20px 60px rgba(0,0,0,0.3)" }} onClick={e => e.stopPropagation()}>
             <div style={{ fontSize: "48px", marginBottom: "12px" }}>🗑️</div>
-            <h3 style={{ fontSize: "18px", color: "#1a1a1a", marginBottom: "8px" }}>Delete Record?</h3>
-            <p style={{ color: "#64748b", fontSize: "13px", marginBottom: "24px" }}>
-              This will permanently delete booking <b>{bookingId}</b> from all records.
-            </p>
+            <h3 style={{ color: "#1a1a1a", marginBottom: "8px" }}>Delete Record?</h3>
+            <p style={{ color: "#64748b", fontSize: "13px", marginBottom: "24px" }}>Permanently delete <b>{booking?.bookingId}</b>?</p>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
-              <button onClick={() => setShowDeleteConfirm(false)}
-                style={{ padding: "11px", background: "white", border: "2px solid #e2e8f0", borderRadius: "8px", color: "#64748b", fontSize: "13px", fontWeight: "600", cursor: "pointer" }}>
-                Keep Record
-              </button>
-              <button onClick={handleDelete}
-                style={{ padding: "11px", background: "#dc2626", border: "none", borderRadius: "8px", color: "white", fontSize: "13px", fontWeight: "700", cursor: "pointer" }}>
-                Yes, Delete
-              </button>
+              <button onClick={() => setShowDeleteConfirm(false)} style={{ padding: "11px", background: "white", border: "2px solid #e2e8f0", borderRadius: "8px", color: "#64748b", cursor: "pointer", fontWeight: "600" }}>Keep It</button>
+              <button onClick={handleDelete} style={{ padding: "11px", background: "#1a1a1a", border: "none", borderRadius: "8px", color: "white", fontWeight: "700", cursor: "pointer" }}>Yes, Delete</button>
             </div>
           </div>
         </div>

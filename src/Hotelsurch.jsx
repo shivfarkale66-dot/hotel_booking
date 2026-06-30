@@ -61,6 +61,21 @@ const labelStyle = {
   textTransform: "uppercase", color: "#64748b", display: "block", marginBottom: "5px",
 }
 
+// ✅ CSS animation for success checkmark
+const successStyle = `
+  @keyframes popIn {
+    0% { transform: scale(0); opacity: 0; }
+    70% { transform: scale(1.2); }
+    100% { transform: scale(1); opacity: 1; }
+  }
+  @keyframes fadeSlideUp {
+    0% { opacity: 0; transform: translateY(16px); }
+    100% { opacity: 1; transform: translateY(0); }
+  }
+  .success-check { animation: popIn 0.45s cubic-bezier(0.34,1.56,0.64,1) forwards; }
+  .success-content { animation: fadeSlideUp 0.4s ease 0.2s both; }
+`
+
 const Hotelsurch = () => {
   const { city } = useParams()
   const [searchParams] = useSearchParams()
@@ -73,6 +88,8 @@ const Hotelsurch = () => {
   const [show, setShow] = useState(false)
   const [bookingHotel, setBookingHotel] = useState(null)
   const [errors, setErrors] = useState({})
+  const [bookingSuccess, setBookingSuccess] = useState(false)   // ✅ NEW
+  const [confirmedBooking, setConfirmedBooking] = useState(null) // ✅ NEW
 
   const [form, setForm] = useState({
     fullName: "", email: "", phone: "",
@@ -91,10 +108,26 @@ const Hotelsurch = () => {
 
   const openBooking = (e, hotel) => {
     e.stopPropagation()
+
+    // ✅ Login check
+    const loggedInUser = JSON.parse(localStorage.getItem("loggedInUser"))
+    if (!loggedInUser) {
+      const goToLogin = window.confirm("⚠️ Do you want to go to the login page?!\n\nYou need to log in first to book!?")
+      if (goToLogin) navigate("/login")
+      return
+    }
+
     setBookingHotel(hotel)
     setForm({ fullName: "", email: "", phone: "", checkIn: checkIn || "", checkOut: checkOut || "", payment: "credit_card" })
     setErrors({})
+    setBookingSuccess(false)
     setShow(true)
+  }
+
+  const closeModal = () => {
+    setShow(false)
+    setBookingSuccess(false)
+    setConfirmedBooking(null)
   }
 
   const validate = () => {
@@ -154,21 +187,31 @@ const Hotelsurch = () => {
       },
     }
 
-    // Save to localStorage as JSON array
+    // Save to localStorage
     const existing = JSON.parse(localStorage.getItem("nexus_bookings") || "[]")
     existing.push(bookingData)
     localStorage.setItem("nexus_bookings", JSON.stringify(existing))
 
-    setShow(false)
-    // Navigate to confirmation page with booking data
-    navigate("/booking-confirmation", { state: { booking: bookingData } })
+    // ✅ Show success screen instead of navigating
+    setConfirmedBooking(bookingData)
+    setBookingSuccess(true)
   }
 
   const nights = calcNights()
   const totalPrice = bookingHotel ? nights * parseInt(bookingHotel.price) : 0
 
+  // Format date nicely: "2025-07-15" → "15 Jul 2025"
+  const formatDate = (d) => {
+    if (!d) return ""
+    const dt = new Date(d + "T00:00:00")
+    return dt.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })
+  }
+
   return (
     <>
+      {/* ✅ Inject animation keyframes */}
+      <style>{successStyle}</style>
+
       <div className='all'>
 
         {/* NAVBAR */}
@@ -315,132 +358,257 @@ const Hotelsurch = () => {
 
       {/* ===================== BOOKING MODAL ===================== */}
       {show && bookingHotel && (
-        <div className="fixed inset-0 flex items-center justify-center z-50"
+        <div
+          className="fixed inset-0 flex items-center justify-center z-50"
           style={{ background: "rgba(0,0,0,0.7)" }}
-          onClick={() => setShow(false)}
+          onClick={closeModal}
         >
-          <div style={{
-            background: "white", borderRadius: "16px", width: "520px", maxHeight: "90vh",
-            overflowY: "auto", boxShadow: "0 25px 60px rgba(0,0,0,0.4)",
-          }}
+          <div
+            style={{
+              background: "white", borderRadius: "16px", width: "520px", maxHeight: "90vh",
+              overflowY: "auto", boxShadow: "0 25px 60px rgba(0,0,0,0.4)",
+            }}
             onClick={e => e.stopPropagation()}
           >
-            {/* Modal Header */}
-            <div style={{ background: "#1a1a1a", padding: "20px 24px", borderRadius: "16px 16px 0 0", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <div>
-                <p style={{ color: "#c9a96e", fontSize: "10px", letterSpacing: "3px", textTransform: "uppercase", fontFamily: "sans-serif" }}>Booking</p>
-                <h2 style={{ color: "white", fontSize: "18px", fontFamily: "'Playfair Display', Georgia, serif", margin: "4px 0 0" }}>{bookingHotel.name}</h2>
-              </div>
-              <button onClick={() => setShow(false)}
-                style={{ background: "transparent", border: "1px solid #444", color: "white", width: "32px", height: "32px", borderRadius: "50%", cursor: "pointer", fontSize: "16px", display: "flex", alignItems: "center", justifyContent: "center" }}>✕</button>
-            </div>
 
-            {/* Hotel Summary Strip */}
-            <div style={{ background: "#faf7f2", padding: "12px 24px", borderBottom: "1px solid #f0e8d8", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                <span style={{ color: "#c9a96e" }}>{'★'.repeat(bookingHotel.stars)}</span>
-                <span style={{ fontSize: "13px", color: "#666" }}>📍 {bookingHotel.distance}</span>
-              </div>
-              <div style={{ textAlign: "right" }}>
-                <span style={{ fontSize: "20px", fontWeight: "700", color: "#1a1a1a" }}>₹{bookingHotel.price}</span>
-                <span style={{ fontSize: "12px", color: "#999", marginLeft: "4px" }}>/ night</span>
-              </div>
-            </div>
+            {/* ✅ ========== SUCCESS SCREEN ========== */}
+            {bookingSuccess && confirmedBooking ? (
+              <div style={{ padding: "48px 32px 40px", textAlign: "center" }}>
 
-            {/* Form Body */}
-            <div style={{ padding: "24px" }}>
-
-              {/* Guest Info Section */}
-              <p style={{ fontSize: "11px", fontWeight: "700", letterSpacing: "2px", color: "#c9a96e", textTransform: "uppercase", marginBottom: "16px", fontFamily: "sans-serif" }}>Guest Information</p>
-
-              <label style={labelStyle}>Full Name</label>
-              <input type="text" placeholder="e.g. Rahul Sharma" value={form.fullName}
-                onChange={e => { setForm({ ...form, fullName: e.target.value }); setErrors({ ...errors, fullName: "" }) }}
-                style={{ ...inputStyle, borderColor: errors.fullName ? "#ef4444" : "#e2e8f0" }} />
-              {errors.fullName && <p style={{ color: "#ef4444", fontSize: "12px", marginTop: "-10px", marginBottom: "10px" }}>⚠ {errors.fullName}</p>}
-
-              <label style={labelStyle}>Email Address</label>
-              <input type="email" placeholder="e.g. rahul@gmail.com" value={form.email}
-                onChange={e => { setForm({ ...form, email: e.target.value }); setErrors({ ...errors, email: "" }) }}
-                style={{ ...inputStyle, borderColor: errors.email ? "#ef4444" : "#e2e8f0" }} />
-              {errors.email && <p style={{ color: "#ef4444", fontSize: "12px", marginTop: "-10px", marginBottom: "10px" }}>⚠ {errors.email}</p>}
-
-              <label style={labelStyle}>Phone Number</label>
-              <input type="tel" placeholder="e.g. 9876543210" maxLength={10} value={form.phone}
-                onChange={e => { setForm({ ...form, phone: e.target.value.replace(/\D/, "") }); setErrors({ ...errors, phone: "" }) }}
-                style={{ ...inputStyle, borderColor: errors.phone ? "#ef4444" : "#e2e8f0" }} />
-              {errors.phone && <p style={{ color: "#ef4444", fontSize: "12px", marginTop: "-10px", marginBottom: "10px" }}>⚠ {errors.phone}</p>}
-
-              {/* Stay Dates */}
-              <p style={{ fontSize: "11px", fontWeight: "700", letterSpacing: "2px", color: "#c9a96e", textTransform: "uppercase", margin: "20px 0 16px", fontFamily: "sans-serif" }}>Stay Details</p>
-
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
-                <div>
-                  <label style={labelStyle}>Check-In</label>
-                  <input type="date" value={form.checkIn}
-                    onChange={e => { setForm({ ...form, checkIn: e.target.value }); setErrors({ ...errors, checkIn: "" }) }}
-                    style={{ ...inputStyle, borderColor: errors.checkIn ? "#ef4444" : "#e2e8f0" }} />
-                  {errors.checkIn && <p style={{ color: "#ef4444", fontSize: "12px", marginTop: "-10px", marginBottom: "10px" }}>⚠ {errors.checkIn}</p>}
+                {/* Animated green circle with checkmark */}
+                <div className="success-check" style={{
+                  width: "88px", height: "88px", borderRadius: "50%",
+                  background: "linear-gradient(135deg, #22c55e, #16a34a)",
+                  display: "flex", alignItems: "center", justifyContent: "center",
+                  margin: "0 auto 20px",
+                  boxShadow: "0 8px 32px rgba(34,197,94,0.35)",
+                }}>
+                  <svg width="44" height="44" viewBox="0 0 44 44" fill="none">
+                    <path d="M10 22L18 30L34 14" stroke="white" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
                 </div>
-                <div>
-                  <label style={labelStyle}>Check-Out</label>
-                  <input type="date" value={form.checkOut}
-                    onChange={e => { setForm({ ...form, checkOut: e.target.value }); setErrors({ ...errors, checkOut: "" }) }}
-                    style={{ ...inputStyle, borderColor: errors.checkOut ? "#ef4444" : "#e2e8f0" }} />
-                  {errors.checkOut && <p style={{ color: "#ef4444", fontSize: "12px", marginTop: "-10px", marginBottom: "10px" }}>⚠ {errors.checkOut}</p>}
-                </div>
-              </div>
 
-              {/* Nights preview */}
-              {nights > 0 && (
-                <div style={{ background: "#faf7f2", border: "1px solid #f0e8d8", borderRadius: "8px", padding: "10px 14px", marginBottom: "14px", display: "flex", justifyContent: "space-between" }}>
-                  <span style={{ fontSize: "13px", color: "#666" }}>🌙 {nights} night{nights > 1 ? "s" : ""}</span>
-                  <span style={{ fontSize: "13px", fontWeight: "700", color: "#1a1a1a" }}>₹{bookingHotel.price} × {nights} = ₹{totalPrice.toLocaleString()}</span>
-                </div>
-              )}
+                <div className="success-content">
+                  <p style={{ fontSize: "11px", letterSpacing: "3px", color: "#c9a96e", textTransform: "uppercase", fontFamily: "sans-serif", marginBottom: "6px" }}>
+                    Booking Confirmed
+                  </p>
+                  <h2 style={{ fontFamily: "'Playfair Display', Georgia, serif", fontSize: "26px", color: "#1a1a1a", margin: "0 0 6px" }}>
+                    Shukriya! 🎉
+                  </h2>
+                  <p style={{ color: "#888", fontSize: "13px", marginBottom: "28px" }}>
+                    Aapki booking successfully ho gayi hai.
+                  </p>
 
-              {/* Payment */}
-              <p style={{ fontSize: "11px", fontWeight: "700", letterSpacing: "2px", color: "#c9a96e", textTransform: "uppercase", margin: "20px 0 16px", fontFamily: "sans-serif" }}>Payment Method</p>
+                  {/* Booking ID badge */}
+                  <div style={{
+                    display: "inline-block", background: "#f0fdf4", border: "1px solid #bbf7d0",
+                    borderRadius: "20px", padding: "6px 16px", marginBottom: "24px",
+                  }}>
+                    <span style={{ fontSize: "12px", color: "#16a34a", fontWeight: "700", letterSpacing: "1px" }}>
+                      Booking ID: {confirmedBooking.bookingId}
+                    </span>
+                  </div>
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px", marginBottom: "20px" }}>
-                {[
-                  { value: "credit_card", label: "💳 Credit Card" },
-                  { value: "debit_card", label: "🏦 Debit Card" },
-                  { value: "upi", label: "📱 UPI" },
-                  { value: "net_banking", label: "🌐 Net Banking" },
-                ].map(opt => (
-                  <div key={opt.value} onClick={() => setForm({ ...form, payment: opt.value })}
+                  {/* Details card */}
+                  <div style={{
+                    background: "#faf7f2", border: "1px solid #f0e8d8",
+                    borderRadius: "12px", padding: "20px 24px", textAlign: "left", marginBottom: "24px",
+                  }}>
+                    {/* Hotel name row */}
+                    <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "16px", paddingBottom: "14px", borderBottom: "1px solid #f0e8d8" }}>
+                      <div style={{
+                        width: "40px", height: "40px", borderRadius: "8px",
+                        background: "#1a1a1a", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0,
+                      }}>
+                        <span style={{ fontSize: "20px" }}>🏨</span>
+                      </div>
+                      <div>
+                        <p style={{ fontWeight: "700", fontSize: "15px", color: "#1a1a1a", margin: 0 }}>{confirmedBooking.hotel.name}</p>
+                        <p style={{ fontSize: "12px", color: "#c9a96e", margin: "2px 0 0" }}>{'★'.repeat(confirmedBooking.hotel.stars)}</p>
+                      </div>
+                    </div>
+
+                    {/* Info rows */}
+                    {[
+                      { icon: "👤", label: "Guest", value: confirmedBooking.guest.fullName },
+                      { icon: "📧", label: "Email", value: confirmedBooking.guest.email },
+                      { icon: "📱", label: "Phone", value: confirmedBooking.guest.phone },
+                      { icon: "📅", label: "Check-In", value: formatDate(confirmedBooking.stay.checkIn) },
+                      { icon: "📅", label: "Check-Out", value: formatDate(confirmedBooking.stay.checkOut) },
+                      { icon: "🌙", label: "Nights", value: `${confirmedBooking.stay.nights} night${confirmedBooking.stay.nights > 1 ? "s" : ""}` },
+                      { icon: "💳", label: "Payment", value: confirmedBooking.payment.method.replace("_", " ").toUpperCase() },
+                    ].map(row => (
+                      <div key={row.label} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "7px 0", borderBottom: "1px dashed #f0e8d8" }}>
+                        <span style={{ fontSize: "13px", color: "#888" }}>{row.icon} {row.label}</span>
+                        <span style={{ fontSize: "13px", fontWeight: "600", color: "#1a1a1a" }}>{row.value}</span>
+                      </div>
+                    ))}
+
+                    {/* Total */}
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", paddingTop: "12px", marginTop: "4px" }}>
+                      <span style={{ fontSize: "14px", fontWeight: "700", color: "#1a1a1a" }}>💰 Total Paid</span>
+                      <span style={{ fontSize: "22px", fontWeight: "800", color: "#c9a96e" }}>
+                        ₹{confirmedBooking.payment.totalAmount.toLocaleString()}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Status pill */}
+                  <div style={{ marginBottom: "24px" }}>
+                    <span style={{
+                      display: "inline-flex", alignItems: "center", gap: "6px",
+                      background: "#f0fdf4", border: "1px solid #bbf7d0",
+                      borderRadius: "20px", padding: "8px 18px",
+                      fontSize: "13px", fontWeight: "600", color: "#16a34a",
+                    }}>
+                      <span style={{
+                        width: "8px", height: "8px", borderRadius: "50%",
+                        background: "#22c55e", display: "inline-block",
+                      }} />
+                      Payment Status: Confirmed
+                    </span>
+                  </div>
+
+                  {/* Done button */}
+                  <button
+                    onClick={closeModal}
                     style={{
-                      padding: "10px 14px", borderRadius: "8px", cursor: "pointer", fontSize: "13px",
-                      border: form.payment === opt.value ? "2px solid #c9a96e" : "1px solid #e2e8f0",
-                      background: form.payment === opt.value ? "#faf7f2" : "white",
-                      fontWeight: form.payment === opt.value ? "600" : "400",
-                      color: form.payment === opt.value ? "#1a1a1a" : "#555",
-                      transition: "all 0.15s",
+                      width: "100%", padding: "14px", background: "#1a1a1a",
+                      border: "none", borderRadius: "10px", color: "white",
+                      fontSize: "14px", fontWeight: "700", letterSpacing: "2px",
+                      textTransform: "uppercase", cursor: "pointer", fontFamily: "sans-serif",
+                      transition: "background 0.2s",
                     }}
-                  >{opt.label}</div>
-                ))}
+                    onMouseEnter={e => e.currentTarget.style.background = "#c9a96e"}
+                    onMouseLeave={e => e.currentTarget.style.background = "#1a1a1a"}
+                  >
+                    ✓ Done
+                  </button>
+                </div>
               </div>
 
-              {/* Total & Confirm */}
-              {nights > 0 && (
-                <div style={{ background: "#1a1a1a", borderRadius: "10px", padding: "14px 18px", marginBottom: "16px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <span style={{ color: "#c9a96e", fontSize: "12px", letterSpacing: "1px", textTransform: "uppercase" }}>Total Amount</span>
-                  <span style={{ color: "white", fontSize: "22px", fontWeight: "700" }}>₹{totalPrice.toLocaleString()}</span>
+            ) : (
+              /* ========== BOOKING FORM (original) ========== */
+              <>
+                {/* Modal Header */}
+                <div style={{ background: "#1a1a1a", padding: "20px 24px", borderRadius: "16px 16px 0 0", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <div>
+                    <p style={{ color: "#c9a96e", fontSize: "10px", letterSpacing: "3px", textTransform: "uppercase", fontFamily: "sans-serif" }}>Booking</p>
+                    <h2 style={{ color: "white", fontSize: "18px", fontFamily: "'Playfair Display', Georgia, serif", margin: "4px 0 0" }}>{bookingHotel.name}</h2>
+                  </div>
+                  <button onClick={closeModal}
+                    style={{ background: "transparent", border: "1px solid #444", color: "white", width: "32px", height: "32px", borderRadius: "50%", cursor: "pointer", fontSize: "16px", display: "flex", alignItems: "center", justifyContent: "center" }}>✕</button>
                 </div>
-              )}
 
-              <button onClick={handleConfirm}
-                style={{
-                  width: "100%", padding: "14px", background: "#c9a96e", border: "none",
-                  borderRadius: "10px", color: "#1a1a1a", fontSize: "14px", fontWeight: "700",
-                  letterSpacing: "2px", textTransform: "uppercase", cursor: "pointer",
-                  fontFamily: "sans-serif", transition: "background 0.2s",
-                }}
-                onMouseEnter={e => e.currentTarget.style.background = "#a07840"}
-                onMouseLeave={e => e.currentTarget.style.background = "#c9a96e"}
-              >✓ Confirm Booking</button>
-            </div>
+                {/* Hotel Summary Strip */}
+                <div style={{ background: "#faf7f2", padding: "12px 24px", borderBottom: "1px solid #f0e8d8", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                    <span style={{ color: "#c9a96e" }}>{'★'.repeat(bookingHotel.stars)}</span>
+                    <span style={{ fontSize: "13px", color: "#666" }}>📍 {bookingHotel.distance}</span>
+                  </div>
+                  <div style={{ textAlign: "right" }}>
+                    <span style={{ fontSize: "20px", fontWeight: "700", color: "#1a1a1a" }}>₹{bookingHotel.price}</span>
+                    <span style={{ fontSize: "12px", color: "#999", marginLeft: "4px" }}>/ night</span>
+                  </div>
+                </div>
+
+                {/* Form Body */}
+                <div style={{ padding: "24px" }}>
+
+                  {/* Guest Info Section */}
+                  <p style={{ fontSize: "11px", fontWeight: "700", letterSpacing: "2px", color: "#c9a96e", textTransform: "uppercase", marginBottom: "16px", fontFamily: "sans-serif" }}>Guest Information</p>
+
+                  <label style={labelStyle}>Full Name</label>
+                  <input type="text" placeholder="e.g. Rahul Sharma" value={form.fullName}
+                    onChange={e => { setForm({ ...form, fullName: e.target.value }); setErrors({ ...errors, fullName: "" }) }}
+                    style={{ ...inputStyle, borderColor: errors.fullName ? "#ef4444" : "#e2e8f0" }} />
+                  {errors.fullName && <p style={{ color: "#ef4444", fontSize: "12px", marginTop: "-10px", marginBottom: "10px" }}>⚠ {errors.fullName}</p>}
+
+                  <label style={labelStyle}>Email Address</label>
+                  <input type="email" placeholder="e.g. rahul@gmail.com" value={form.email}
+                    onChange={e => { setForm({ ...form, email: e.target.value }); setErrors({ ...errors, email: "" }) }}
+                    style={{ ...inputStyle, borderColor: errors.email ? "#ef4444" : "#e2e8f0" }} />
+                  {errors.email && <p style={{ color: "#ef4444", fontSize: "12px", marginTop: "-10px", marginBottom: "10px" }}>⚠ {errors.email}</p>}
+
+                  <label style={labelStyle}>Phone Number</label>
+                  <input type="tel" placeholder="e.g. 9876543210" maxLength={10} value={form.phone}
+                    onChange={e => { setForm({ ...form, phone: e.target.value.replace(/\D/, "") }); setErrors({ ...errors, phone: "" }) }}
+                    style={{ ...inputStyle, borderColor: errors.phone ? "#ef4444" : "#e2e8f0" }} />
+                  {errors.phone && <p style={{ color: "#ef4444", fontSize: "12px", marginTop: "-10px", marginBottom: "10px" }}>⚠ {errors.phone}</p>}
+
+                  {/* Stay Dates */}
+                  <p style={{ fontSize: "11px", fontWeight: "700", letterSpacing: "2px", color: "#c9a96e", textTransform: "uppercase", margin: "20px 0 16px", fontFamily: "sans-serif" }}>Stay Details</p>
+
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
+                    <div>
+                      <label style={labelStyle}>Check-In</label>
+                      <input type="date" value={form.checkIn}
+                        onChange={e => { setForm({ ...form, checkIn: e.target.value }); setErrors({ ...errors, checkIn: "" }) }}
+                        style={{ ...inputStyle, borderColor: errors.checkIn ? "#ef4444" : "#e2e8f0" }} />
+                      {errors.checkIn && <p style={{ color: "#ef4444", fontSize: "12px", marginTop: "-10px", marginBottom: "10px" }}>⚠ {errors.checkIn}</p>}
+                    </div>
+                    <div>
+                      <label style={labelStyle}>Check-Out</label>
+                      <input type="date" value={form.checkOut}
+                        onChange={e => { setForm({ ...form, checkOut: e.target.value }); setErrors({ ...errors, checkOut: "" }) }}
+                        style={{ ...inputStyle, borderColor: errors.checkOut ? "#ef4444" : "#e2e8f0" }} />
+                      {errors.checkOut && <p style={{ color: "#ef4444", fontSize: "12px", marginTop: "-10px", marginBottom: "10px" }}>⚠ {errors.checkOut}</p>}
+                    </div>
+                  </div>
+
+                  {/* Nights preview */}
+                  {nights > 0 && (
+                    <div style={{ background: "#faf7f2", border: "1px solid #f0e8d8", borderRadius: "8px", padding: "10px 14px", marginBottom: "14px", display: "flex", justifyContent: "space-between" }}>
+                      <span style={{ fontSize: "13px", color: "#666" }}>🌙 {nights} night{nights > 1 ? "s" : ""}</span>
+                      <span style={{ fontSize: "13px", fontWeight: "700", color: "#1a1a1a" }}>₹{bookingHotel.price} × {nights} = ₹{totalPrice.toLocaleString()}</span>
+                    </div>
+                  )}
+
+                  {/* Payment */}
+                  <p style={{ fontSize: "11px", fontWeight: "700", letterSpacing: "2px", color: "#c9a96e", textTransform: "uppercase", margin: "20px 0 16px", fontFamily: "sans-serif" }}>Payment Method</p>
+
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px", marginBottom: "20px" }}>
+                    {[
+                      { value: "credit_card", label: "💳 Credit Card" },
+                      { value: "debit_card", label: "🏦 Debit Card" },
+                      { value: "upi", label: "📱 UPI" },
+                      { value: "net_banking", label: "🌐 Net Banking" },
+                    ].map(opt => (
+                      <div key={opt.value} onClick={() => setForm({ ...form, payment: opt.value })}
+                        style={{
+                          padding: "10px 14px", borderRadius: "8px", cursor: "pointer", fontSize: "13px",
+                          border: form.payment === opt.value ? "2px solid #c9a96e" : "1px solid #e2e8f0",
+                          background: form.payment === opt.value ? "#faf7f2" : "white",
+                          fontWeight: form.payment === opt.value ? "600" : "400",
+                          color: form.payment === opt.value ? "#1a1a1a" : "#555",
+                          transition: "all 0.15s",
+                        }}
+                      >{opt.label}</div>
+                    ))}
+                  </div>
+
+                  {/* Total & Confirm */}
+                  {nights > 0 && (
+                    <div style={{ background: "#1a1a1a", borderRadius: "10px", padding: "14px 18px", marginBottom: "16px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                      <span style={{ color: "#c9a96e", fontSize: "12px", letterSpacing: "1px", textTransform: "uppercase" }}>Total Amount</span>
+                      <span style={{ color: "white", fontSize: "22px", fontWeight: "700" }}>₹{totalPrice.toLocaleString()}</span>
+                    </div>
+                  )}
+
+                  <button onClick={handleConfirm}
+                    style={{
+                      width: "100%", padding: "14px", background: "#c9a96e", border: "none",
+                      borderRadius: "10px", color: "#1a1a1a", fontSize: "14px", fontWeight: "700",
+                      letterSpacing: "2px", textTransform: "uppercase", cursor: "pointer",
+                      fontFamily: "sans-serif", transition: "background 0.2s",
+                    }}
+                    onMouseEnter={e => e.currentTarget.style.background = "#a07840"}
+                    onMouseLeave={e => e.currentTarget.style.background = "#c9a96e"}
+                  >✓ Confirm Booking</button>
+                </div>
+              </>
+            )}
+
           </div>
         </div>
       )}
