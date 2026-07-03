@@ -1,28 +1,137 @@
 {
-  "signupdata": [
+  "bookings": [
     {
-      "username": "xv._shiv",
-      "gmail": "shivfarkale31@gmail.com",
-      "number": "12345",
-      "password": "1234",
-      "createdAt": "2026-06-26T19:29:26.023Z",
-      "id": "8p_77FLRFMc"
+      "bookingId": "NXS1783018522968",
+      "bookedAt": "2026-07-02T18:55:22.968Z",
+      "hotel": {
+        "id": 1,
+        "name": "Courtyard By Marriott",
+        "city": "bhopal",
+        "stars": 5,
+        "pricePerNight": "10050",
+        "rating": "4.4",
+        "distance": "1.40 km from City Center"
+      },
+      "guest": {
+        "fullName": "hisf dfsd",
+        "email": "sdfsfsd@gamil.com",
+        "roomType": "Deluxe Room",
+        "guests": "1"
+      },
+      "stay": {
+        "checkIn": "2026-07-02",
+        "checkInTime": "",
+        "checkOut": "2026-07-03",
+        "checkOutTime": "",
+        "nights": 1
+      },
+      "payment": {
+        "method": "credit_card",
+        "totalAmount": 10050,
+        "currency": "INR",
+        "status": "Confirmed"
+      },
+      "id": "PEQXY1jvL9E"
     },
     {
-      "username": "aajy",
-      "gmail": "shiva@gmail.com",
-      "number": "xv._shiv",
-      "password": "1234",
-      "createdAt": "2026-06-28T14:59:38.556Z",
-      "id": "SyTd8UQEamo"
+      "bookingId": "NXS1783020480626",
+      "bookedAt": "2026-07-02T19:28:00.626Z",
+      "hotel": {
+        "id": 1,
+        "name": "Courtyard By Marriott",
+        "city": "bhopal",
+        "stars": 5,
+        "pricePerNight": "10050",
+        "rating": "4.4",
+        "distance": "1.40 km from City Center"
+      },
+      "guest": {
+        "fullName": "deohsa  kolo",
+        "email": "shiv@gmail.com",
+        "roomType": "Deluxe Room",
+        "guests": "1"
+      },
+      "stay": {
+        "checkIn": "2026-07-02",
+        "checkInTime": "",
+        "checkOut": "2026-07-03",
+        "checkOutTime": "",
+        "nights": 1
+      },
+      "payment": {
+        "method": "credit_card",
+        "totalAmount": 10050,
+        "currency": "INR",
+        "status": "Confirmed"
+      },
+      "id": "BhEaQvuxomo"
     },
     {
-      "username": "ajay",
-      "gmail": "ajay@gmail.com",
-      "number": "123456",
-      "password": "1234",
-      "createdAt": "2026-06-28T15:00:21.353Z",
-      "id": "B8K5lNCGGB4"
+      "bookingId": "NXS1783020972473",
+      "bookedAt": "2026-07-02T19:36:12.473Z",
+      "hotel": {
+        "id": 1,
+        "name": "Courtyard By Marriott",
+        "city": "bhopal",
+        "stars": 5,
+        "pricePerNight": "10050",
+        "rating": "4.4",
+        "distance": "1.40 km from City Center"
+      },
+      "guest": {
+        "fullName": "ritik jkfsjdkfs",
+        "email": "sdfsd@gmail.com",
+        "roomType": "Executive Suite",
+        "guests": "1"
+      },
+      "stay": {
+        "checkIn": "2026-07-02",
+        "checkInTime": "",
+        "checkOut": "2026-07-03",
+        "checkOutTime": "",
+        "nights": 1
+      },
+      "payment": {
+        "method": "credit_card",
+        "totalAmount": 10050,
+        "currency": "INR",
+        "status": "Confirmed"
+      },
+      "id": "RraNYQnopY8"
+    },
+    {
+      "bookingId": "NXS1783022160517",
+      "bookedAt": "2026-07-02T19:56:00.517Z",
+      "hotel": {
+        "id": 1,
+        "name": "Courtyard By Marriott",
+        "city": "bhopal",
+        "stars": 5,
+        "pricePerNight": "10050",
+        "rating": "4.4",
+        "distance": "1.40 km from City Center"
+      },
+      "guest": {
+        "fullName": "ajay abb",
+        "email": "deepak@gmail.com",
+        "phone": "8450076299",
+        "roomType": "Executive Suite",
+        "guests": "1"
+      },
+      "stay": {
+        "checkIn": "2026-07-02",
+        "checkInTime": "",
+        "checkOut": "2026-07-03",
+        "checkOutTime": "",
+        "nights": 1
+      },
+      "payment": {
+        "method": "credit_card",
+        "totalAmount": 10050,
+        "currency": "INR",
+        "status": "Confirmed"
+      },
+      "id": "ajpV8dITd6M"
     }
   ],
   "$schema": "./node_modules/json-server/schema.json"

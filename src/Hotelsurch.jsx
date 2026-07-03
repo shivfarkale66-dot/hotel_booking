@@ -14,6 +14,8 @@ import img10 from './assets/hotle/radishan.webp'
 import img11 from './assets/hotle/hotelidy.webp'
 import './Navbar.css'
 
+// Static hotel data — city wise. Ideally this would come from an API
+// but for now it's hardcoded here.
 const allHotelsData = [
   { id: 1, city: "bhopal", name: "Courtyard By Marriott", stars: 5, price: "10050", rating: "4.4", reviews: "10,500", distance: "1.40 km from City Center", img: img1, lat: 23.2599, lng: 77.4126, mapQuery: "Courtyard by Marriott Bhopal" },
   { id: 2, city: "bhopal", name: "Pride Hotel Bhopal", stars: 4, price: "5000", rating: "4.4", reviews: "10,500", distance: "2.1 km from City Center", img: img2, lat: 23.2473, lng: 77.4015, mapQuery: "Pride Hotel Bhopal" },
@@ -49,19 +51,17 @@ const allHotelsData = [
 
 const cityLabels = { bhopal: "Bhopal", indore: "Indore", delhi: "Delhi", jabalpur: "Jabalpur", mumbai: "Mumbai" }
 
-const inputStyle = {
-  width: "100%", padding: "10px 14px", border: "1px solid #e2e8f0",
-  borderRadius: "8px", fontSize: "14px", outline: "none",
-  fontFamily: "sans-serif", boxSizing: "border-box", marginBottom: "14px",
-  transition: "border 0.2s",
-}
+// Room type options — form ke Room Type dropdown ke liye
+const roomTypes = [
+  { value: "", label: "None" },
+  { value: "deluxe", label: "Deluxe Room" },
+  { value: "executive", label: "Executive Suite" },
+  { value: "presidential", label: "Presidential Suite" },
+  { value: "twin", label: "Twin Room" },
+]
 
-const labelStyle = {
-  fontSize: "11px", fontWeight: "700", letterSpacing: "1.5px",
-  textTransform: "uppercase", color: "#64748b", display: "block", marginBottom: "5px",
-}
-
-// ✅ CSS animation for success checkmark
+// Success checkmark ke liye animation — Tailwind me directly define nahi ho sakti,
+// isliye ek chota <style> tag me keyframes daal diye hain.
 const successStyle = `
   @keyframes popIn {
     0% { transform: scale(0); opacity: 0; }
@@ -88,12 +88,16 @@ const Hotelsurch = () => {
   const [show, setShow] = useState(false)
   const [bookingHotel, setBookingHotel] = useState(null)
   const [errors, setErrors] = useState({})
-  const [bookingSuccess, setBookingSuccess] = useState(false)   // ✅ NEW
-  const [confirmedBooking, setConfirmedBooking] = useState(null) // ✅ NEW
+  const [bookingSuccess, setBookingSuccess] = useState(false)
+  const [confirmedBooking, setConfirmedBooking] = useState(null)
+  const [submitting, setSubmitting] = useState(false) // API call chal rahi hai to true
 
+  // Form fields — naye base design jaisa: Name (first/last), Email,
+  // Room Type, Check-In & Time, Check-Out & Time, Number of Guests
   const [form, setForm] = useState({
-    fullName: "", email: "", phone: "",
-    checkIn: "", checkOut: "", payment: "credit_card",
+    firstName: "", lastName: "", email: "", phone: "", roomType: "",
+    checkIn: "", checkInTime: "", checkOut: "", checkOutTime: "",
+    guests: "1", payment: "credit_card",
   })
 
   const cityKey = (city || "bhopal").toLowerCase()
@@ -109,7 +113,7 @@ const Hotelsurch = () => {
   const openBooking = (e, hotel) => {
     e.stopPropagation()
 
-    // ✅ Login check
+    // Login check — session info abhi bhi localStorage me hai
     const loggedInUser = JSON.parse(localStorage.getItem("loggedInUser"))
     if (!loggedInUser) {
       const goToLogin = window.confirm("⚠️ Do you want to go to the login page?!\n\nYou need to log in first to book!?")
@@ -118,7 +122,11 @@ const Hotelsurch = () => {
     }
 
     setBookingHotel(hotel)
-    setForm({ fullName: "", email: "", phone: "", checkIn: checkIn || "", checkOut: checkOut || "", payment: "credit_card" })
+    setForm({
+      firstName: "", lastName: "", email: "", phone: "", roomType: "",
+      checkIn: checkIn || "", checkInTime: "", checkOut: checkOut || "", checkOutTime: "",
+      guests: "1", payment: "credit_card",
+    })
     setErrors({})
     setBookingSuccess(false)
     setShow(true)
@@ -132,12 +140,15 @@ const Hotelsurch = () => {
 
   const validate = () => {
     const newErrors = {}
-    if (!form.fullName.trim()) newErrors.fullName = "Full name is required"
+    if (!form.firstName.trim()) newErrors.firstName = "First name is required"
+    if (!form.lastName.trim()) newErrors.lastName = "Last name is required"
     if (!form.email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) newErrors.email = "Valid email is required"
-    if (!form.phone.trim() || !/^[6-9]\d{9}$/.test(form.phone)) newErrors.phone = "Valid 10-digit Indian phone required"
+    if (!/^[6-9]\d{9}$/.test(form.phone)) newErrors.phone = "Valid 10-digit phone number is required"
+    if (!form.roomType) newErrors.roomType = "Please select a room type"
     if (!form.checkIn) newErrors.checkIn = "Check-in date is required"
     if (!form.checkOut) newErrors.checkOut = "Check-out date is required"
     if (form.checkIn && form.checkOut && form.checkIn >= form.checkOut) newErrors.checkOut = "Check-out must be after check-in"
+    if (!form.guests) newErrors.guests = "Select number of guests"
     return newErrors
   }
 
@@ -147,7 +158,8 @@ const Hotelsurch = () => {
     return Math.max(0, Math.floor(diff / (1000 * 60 * 60 * 24)))
   }
 
-  const handleConfirm = () => {
+  // Booking JSON server (db.json) me POST hoti hai
+  const handleConfirm = async () => {
     const validationErrors = validate()
     if (Object.keys(validationErrors).length > 0) {
       setErrors(validationErrors)
@@ -170,13 +182,17 @@ const Hotelsurch = () => {
         distance: bookingHotel.distance,
       },
       guest: {
-        fullName: form.fullName,
+        fullName: `${form.firstName} ${form.lastName}`.trim(),
         email: form.email,
         phone: form.phone,
+        roomType: roomTypes.find(r => r.value === form.roomType)?.label || form.roomType,
+        guests: form.guests,
       },
       stay: {
         checkIn: form.checkIn,
+        checkInTime: form.checkInTime,
         checkOut: form.checkOut,
+        checkOutTime: form.checkOutTime,
         nights,
       },
       payment: {
@@ -187,20 +203,47 @@ const Hotelsurch = () => {
       },
     }
 
-    // Save to localStorage
-    const existing = JSON.parse(localStorage.getItem("nexus_bookings") || "[]")
-    existing.push(bookingData)
-    localStorage.setItem("nexus_bookings", JSON.stringify(existing))
+    setSubmitting(true)
 
-    // ✅ Show success screen instead of navigating
+    // Save to localStorage first — this is what BookingConfirmation's table reads from.
+    try {
+      const existing = JSON.parse(localStorage.getItem("nexus_bookings") || "[]")
+      existing.push(bookingData)
+      localStorage.setItem("nexus_bookings", JSON.stringify(existing))
+    } catch (error) {
+      console.error("Could not save booking locally:", error)
+    }
+
+    // Optionally also POST to a local JSON server if one happens to be running.
+    // This is best-effort only — booking still succeeds even if this fails.
+    try {
+      await fetch("http://localhost:3000/bookings", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(bookingData),
+      })
+    } catch (error) {
+      console.warn("JSON server not reachable, booking saved locally only.")
+    }
+
     setConfirmedBooking(bookingData)
     setBookingSuccess(true)
+    setSubmitting(false)
+  }
+
+  // Form submit handler — Enter key se ya Book Now button se dono se kaam kare
+  const handleSubmit = (e) => {
+    e.preventDefault()
+    if (submitting) return
+    handleConfirm()
   }
 
   const nights = calcNights()
   const totalPrice = bookingHotel ? nights * parseInt(bookingHotel.price) : 0
 
-  // Format date nicely: "2025-07-15" → "15 Jul 2025"
+  // Date ko readable format me dikhane ke liye: "2025-07-15" → "15 Jul 2025"
   const formatDate = (d) => {
     if (!d) return ""
     const dt = new Date(d + "T00:00:00")
@@ -209,68 +252,52 @@ const Hotelsurch = () => {
 
   return (
     <>
-      {/* ✅ Inject animation keyframes */}
+      {/* Success checkmark ki animation inject karo */}
       <style>{successStyle}</style>
 
       <div className='all'>
 
         {/* NAVBAR */}
-        <div style={{
-          display: "flex", alignItems: "center", justifyContent: "space-between",
-          background: "#1a1a1a", height: "80px", padding: "0 40px", gap: "16px",
-          position: "sticky", top: 0, zIndex: 100, borderBottom: "1px solid #2a2a2a",
-        }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "12px", cursor: "pointer", flexShrink: 0 }}>
-            <div style={{
-              width: "44px", height: "44px",
-              background: "linear-gradient(135deg, #c9a96e, #a07840)",
-              display: "flex", alignItems: "center", justifyContent: "center",
-              clipPath: "polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%)",
-            }}>
-              <span style={{ color: "white", fontSize: "20px", fontFamily: "'Playfair Display', Georgia, serif", fontWeight: "700" }}>N</span>
+        <div className="flex items-center justify-between bg-[#1a1a1a] h-20 px-10 gap-4 sticky top-0 z-[100] border-b border-[#2a2a2a]">
+
+          {/* Logo */}
+          <div className="flex items-center gap-3 cursor-pointer shrink-0">
+            <div className="w-11 h-11 bg-gradient-to-br from-[#c9a96e] to-[#a07840] flex items-center justify-center [clip-path:polygon(50%_0%,100%_25%,100%_75%,50%_100%,0%_75%,0%_25%)]">
+              <span className="text-white text-xl font-bold" style={{ fontFamily: "'Playfair Display', Georgia, serif" }}>N</span>
             </div>
-            <div style={{ display: "flex", flexDirection: "column", lineHeight: 1 }}>
-              <span style={{ fontFamily: "'Playfair Display', Georgia, serif", fontSize: "20px", fontWeight: "700", letterSpacing: "6px", color: "white", textTransform: "uppercase" }}>NEXUS</span>
-              <div style={{ display: "flex", alignItems: "center", gap: "5px", margin: "3px 0" }}>
-                <div style={{ flex: 1, height: "0.5px", background: "#c9a96e" }} />
-                <span style={{ color: "#c9a96e", fontSize: "8px" }}>✦</span>
-                <div style={{ flex: 1, height: "0.5px", background: "#c9a96e" }} />
+            <div className="flex flex-col leading-none">
+              <span className="text-xl font-bold tracking-[6px] text-white uppercase" style={{ fontFamily: "'Playfair Display', Georgia, serif" }}>NEXUS</span>
+              <div className="flex items-center gap-1 my-1">
+                <div className="flex-1 h-[0.5px] bg-[#c9a96e]" />
+                <span className="text-[#c9a96e] text-[8px]">✦</span>
+                <div className="flex-1 h-[0.5px] bg-[#c9a96e]" />
               </div>
-              <span style={{ fontFamily: "sans-serif", fontSize: "8px", fontWeight: "600", letterSpacing: "4px", color: "#c9a96e", textTransform: "uppercase" }}>HOTEL & RESORT</span>
+              <span className="font-sans text-[8px] font-semibold tracking-[4px] text-[#c9a96e] uppercase">HOTEL & RESORT</span>
             </div>
           </div>
 
-          <div style={{
-            display: "flex", alignItems: "center",
-            background: "#111", border: "1px solid #333", borderRadius: "4px",
-            overflow: "hidden", flex: 1, maxWidth: "680px",
-          }}>
-            <div style={{ padding: "8px 16px", borderRight: "1px solid #333", flex: 2 }}>
-              <p style={{ fontSize: "9px", color: "#c9a96e", letterSpacing: "2px", textTransform: "uppercase", marginBottom: "4px", fontFamily: "sans-serif" }}>Destination</p>
+          {/* Search bar */}
+          <div className="flex items-center bg-[#111] border border-[#333] rounded overflow-hidden flex-1 max-w-[680px]">
+            <div className="px-4 py-2 border-r border-[#333] flex-[2]">
+              <p className="text-[9px] text-[#c9a96e] tracking-[2px] uppercase mb-1 font-sans">Destination</p>
               <input type="text" placeholder="City or hotel name" defaultValue={city}
-                style={{ background: "transparent", border: "none", outline: "none", color: "white", fontSize: "13px", width: "100%", fontFamily: "sans-serif" }} />
+                className="bg-transparent border-none outline-none text-white text-[13px] w-full font-sans" />
             </div>
-            <div style={{ padding: "8px 16px", borderRight: "1px solid #333", flex: 1 }}>
-              <p style={{ fontSize: "9px", color: "#c9a96e", letterSpacing: "2px", textTransform: "uppercase", marginBottom: "4px", fontFamily: "sans-serif" }}>Check In</p>
+            <div className="px-4 py-2 border-r border-[#333] flex-1">
+              <p className="text-[9px] text-[#c9a96e] tracking-[2px] uppercase mb-1 font-sans">Check In</p>
               <input type="date" defaultValue={checkIn}
-                style={{ background: "transparent", border: "none", outline: "none", color: "white", fontSize: "13px", width: "100%", fontFamily: "sans-serif", colorScheme: "dark" }} />
+                className="bg-transparent border-none outline-none text-white text-[13px] w-full font-sans [color-scheme:dark]" />
             </div>
-            <div style={{ padding: "8px 16px", flex: 1 }}>
-              <p style={{ fontSize: "9px", color: "#c9a96e", letterSpacing: "2px", textTransform: "uppercase", marginBottom: "4px", fontFamily: "sans-serif" }}>Check Out</p>
+            <div className="px-4 py-2 flex-1">
+              <p className="text-[9px] text-[#c9a96e] tracking-[2px] uppercase mb-1 font-sans">Check Out</p>
               <input type="date" defaultValue={checkOut}
-                style={{ background: "transparent", border: "none", outline: "none", color: "white", fontSize: "13px", width: "100%", fontFamily: "sans-serif", colorScheme: "dark" }} />
+                className="bg-transparent border-none outline-none text-white text-[13px] w-full font-sans [color-scheme:dark]" />
             </div>
           </div>
 
-          <button style={{
-            background: "transparent", border: "1px solid #c9a96e", color: "#c9a96e",
-            padding: "10px 24px", fontSize: "11px", fontFamily: "sans-serif",
-            letterSpacing: "3px", textTransform: "uppercase", fontWeight: "600",
-            cursor: "pointer", borderRadius: "2px", flexShrink: 0,
-          }}
-            onMouseEnter={e => { e.currentTarget.style.background = "#c9a96e"; e.currentTarget.style.color = "#1a1a1a" }}
-            onMouseLeave={e => { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = "#c9a96e" }}
-          >Search</button>
+          <button className="bg-transparent border border-[#c9a96e] text-[#c9a96e] px-6 py-2.5 text-[11px] font-sans tracking-[3px] uppercase font-semibold cursor-pointer rounded-sm shrink-0 transition-colors duration-200 hover:bg-[#c9a96e] hover:text-[#1a1a1a]">
+            Search
+          </button>
         </div>
 
         {/* MAIN */}
@@ -294,7 +321,7 @@ const Hotelsurch = () => {
 
             {hotelsData.length === 0 && (
               <div className="text-center py-16 text-gray-400">
-                <p style={{ fontSize: "48px" }}>🏨</p>
+                <p className="text-5xl">🏨</p>
                 <p className="text-lg font-semibold mt-3">No hotels found</p>
                 <p className="text-sm mt-1">Try: <b>Bhopal, Indore, Delhi, Jabalpur, Mumbai</b></p>
               </div>
@@ -306,37 +333,37 @@ const Hotelsurch = () => {
                   className={`bg-white rounded-xl border transition-all cursor-pointer flex gap-4 p-4 hover:shadow-lg
                     ${selectedHotel?.id === hotel.id ? 'border-amber-400 shadow-lg ring-2 ring-amber-200' : 'border-gray-200 shadow-sm hover:border-amber-300'}`}
                 >
-                  <div className="relative flex-shrink-0">
+                  <div className="relative shrink-0">
                     <img src={hotel.img} alt={hotel.name} className="w-[180px] h-[140px] object-cover rounded-lg" />
                     {selectedHotel?.id === hotel.id && (
-                      <div className="absolute top-2 left-2 text-xs px-2 py-1 rounded-full font-semibold"
-                        style={{ background: "#c9a96e", color: "#1a1a1a" }}>📍 On Map</div>
+                      <div className="absolute top-2 left-2 text-xs px-2 py-1 rounded-full font-semibold bg-[#c9a96e] text-[#1a1a1a]">
+                        📍 On Map
+                      </div>
                     )}
                   </div>
 
                   <div className="flex-1 min-w-0">
                     <h3 className="text-base font-bold text-gray-800 truncate">{hotel.name}</h3>
-                    <p className="text-sm mt-1" style={{ color: "#c9a96e" }}>{'★'.repeat(hotel.stars)}{'☆'.repeat(5 - hotel.stars)}</p>
+                    <p className="text-sm mt-1 text-[#c9a96e]">{'★'.repeat(hotel.stars)}{'☆'.repeat(5 - hotel.stars)}</p>
                     <p className="text-gray-500 text-xs mt-1">📍 {hotel.distance}</p>
                     <div className="mt-2 flex items-center gap-2">
-                      <span className="text-white text-xs font-bold px-2 py-1 rounded" style={{ background: "#1a1a1a" }}>{hotel.rating}</span>
+                      <span className="text-white text-xs font-bold px-2 py-1 rounded bg-[#1a1a1a]">{hotel.rating}</span>
                       <span className="text-gray-500 text-xs">{hotel.reviews} reviews</span>
                     </div>
-                    <p className="text-xs mt-2 font-medium" style={{ color: "#c9a96e" }}>🗺️ Click to see on map</p>
+                    <p className="text-xs mt-2 font-medium text-[#c9a96e]">🗺️ Click to see on map</p>
                   </div>
 
-                  <div className="border-l border-gray-100 pl-4 flex flex-col justify-between items-center flex-shrink-0 w-[130px]">
+                  <div className="border-l border-gray-100 pl-4 flex flex-col justify-between items-center shrink-0 w-[130px]">
                     <div className="text-center">
                       <p className="text-2xl font-bold text-gray-800">₹{hotel.price}</p>
                       <p className="text-gray-400 text-xs">per night</p>
                     </div>
                     <button
                       onClick={(e) => openBooking(e, hotel)}
-                      className="w-full h-[38px] text-white rounded-lg text-sm font-semibold mt-2 transition"
-                      style={{ background: "#1a1a1a" }}
-                      onMouseEnter={e => e.currentTarget.style.background = "#c9a96e"}
-                      onMouseLeave={e => e.currentTarget.style.background = "#1a1a1a"}
-                    >Book Now</button>
+                      className="w-full h-[38px] text-white rounded-lg text-sm font-semibold mt-2 transition-colors duration-200 bg-[#1a1a1a] hover:bg-[#c9a96e]"
+                    >
+                      Book Now
+                    </button>
                   </div>
                 </div>
               ))}
@@ -345,13 +372,13 @@ const Hotelsurch = () => {
 
           {/* Map */}
           <div className="w-1/2 sticky top-0 h-full">
-            <div className="bg-white border-b border-gray-200 px-4 py-2 flex items-center gap-2" style={{ borderLeft: "3px solid #c9a96e" }}>
+            <div className="bg-white border-b border-gray-200 px-4 py-2 flex items-center gap-2 border-l-[3px] border-l-[#c9a96e]">
               <span className="text-sm text-gray-600">
                 {selectedHotel ? `📍 Showing: ${selectedHotel.name}` : `🗺️ Hotels in ${displayCity}`}
               </span>
             </div>
             <iframe key={selectedHotel?.id || cityKey} title="Hotel Location Map"
-              src={getMapUrl()} width="100%" height="100%" style={{ border: 0 }} allowFullScreen="" loading="lazy" />
+              src={getMapUrl()} width="100%" height="100%" className="border-0" allowFullScreen="" loading="lazy" />
           </div>
         </main>
       </div>
@@ -359,72 +386,53 @@ const Hotelsurch = () => {
       {/* ===================== BOOKING MODAL ===================== */}
       {show && bookingHotel && (
         <div
-          className="fixed inset-0 flex items-center justify-center z-50"
-          style={{ background: "rgba(0,0,0,0.7)" }}
+          className="fixed inset-0 flex items-center justify-center z-50 bg-black/70 p-4"
           onClick={closeModal}
         >
           <div
-            style={{
-              background: "white", borderRadius: "16px", width: "520px", maxHeight: "90vh",
-              overflowY: "auto", boxShadow: "0 25px 60px rgba(0,0,0,0.4)",
-            }}
+            className="rounded-2xl w-full max-w-[460px] max-h-[95vh] overflow-y-auto shadow-2xl backdrop-blur-md bg-white/90"
             onClick={e => e.stopPropagation()}
           >
 
-            {/* ✅ ========== SUCCESS SCREEN ========== */}
+            {/* ========== SUCCESS SCREEN ========== */}
             {bookingSuccess && confirmedBooking ? (
-              <div style={{ padding: "48px 32px 40px", textAlign: "center" }}>
+              <div className="px-8 pt-12 pb-10 text-center">
 
                 {/* Animated green circle with checkmark */}
-                <div className="success-check" style={{
-                  width: "88px", height: "88px", borderRadius: "50%",
-                  background: "linear-gradient(135deg, #22c55e, #16a34a)",
-                  display: "flex", alignItems: "center", justifyContent: "center",
-                  margin: "0 auto 20px",
-                  boxShadow: "0 8px 32px rgba(34,197,94,0.35)",
-                }}>
+                <div className="success-check w-[88px] h-[88px] rounded-full bg-gradient-to-br from-green-500 to-green-600 flex items-center justify-center mx-auto mb-5 shadow-[0_8px_32px_rgba(34,197,94,0.35)]">
                   <svg width="44" height="44" viewBox="0 0 44 44" fill="none">
                     <path d="M10 22L18 30L34 14" stroke="white" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
                   </svg>
                 </div>
 
                 <div className="success-content">
-                  <p style={{ fontSize: "11px", letterSpacing: "3px", color: "#c9a96e", textTransform: "uppercase", fontFamily: "sans-serif", marginBottom: "6px" }}>
+                  <p className="text-[11px] tracking-[3px] text-[#c9a96e] uppercase font-sans mb-1.5">
                     Booking Confirmed
                   </p>
-                  <h2 style={{ fontFamily: "'Playfair Display', Georgia, serif", fontSize: "26px", color: "#1a1a1a", margin: "0 0 6px" }}>
-                    Shukriya! 🎉
+                  <h2 className="text-2xl text-[#1a1a1a] mb-1.5" style={{ fontFamily: "'Playfair Display', Georgia, serif" }}>
+                    Booking Successful! 🎉
                   </h2>
-                  <p style={{ color: "#888", fontSize: "13px", marginBottom: "28px" }}>
-                    Aapki booking successfully ho gayi hai.
+                  <p className="text-gray-400 text-[13px] mb-7">
+                    Your booking has been confirmed successfully.
                   </p>
 
                   {/* Booking ID badge */}
-                  <div style={{
-                    display: "inline-block", background: "#f0fdf4", border: "1px solid #bbf7d0",
-                    borderRadius: "20px", padding: "6px 16px", marginBottom: "24px",
-                  }}>
-                    <span style={{ fontSize: "12px", color: "#16a34a", fontWeight: "700", letterSpacing: "1px" }}>
+                  <div className="inline-block bg-green-50 border border-green-200 rounded-full px-4 py-1.5 mb-6">
+                    <span className="text-xs text-green-600 font-bold tracking-wide">
                       Booking ID: {confirmedBooking.bookingId}
                     </span>
                   </div>
 
                   {/* Details card */}
-                  <div style={{
-                    background: "#faf7f2", border: "1px solid #f0e8d8",
-                    borderRadius: "12px", padding: "20px 24px", textAlign: "left", marginBottom: "24px",
-                  }}>
+                  <div className="bg-[#faf7f2] border border-[#f0e8d8] rounded-xl px-6 py-5 text-left mb-6">
                     {/* Hotel name row */}
-                    <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "16px", paddingBottom: "14px", borderBottom: "1px solid #f0e8d8" }}>
-                      <div style={{
-                        width: "40px", height: "40px", borderRadius: "8px",
-                        background: "#1a1a1a", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0,
-                      }}>
-                        <span style={{ fontSize: "20px" }}>🏨</span>
+                    <div className="flex items-center gap-2.5 mb-4 pb-3.5 border-b border-[#f0e8d8]">
+                      <div className="w-10 h-10 rounded-lg bg-[#1a1a1a] flex items-center justify-center shrink-0">
+                        <span className="text-xl">🏨</span>
                       </div>
                       <div>
-                        <p style={{ fontWeight: "700", fontSize: "15px", color: "#1a1a1a", margin: 0 }}>{confirmedBooking.hotel.name}</p>
-                        <p style={{ fontSize: "12px", color: "#c9a96e", margin: "2px 0 0" }}>{'★'.repeat(confirmedBooking.hotel.stars)}</p>
+                        <p className="font-bold text-[15px] text-[#1a1a1a] m-0">{confirmedBooking.hotel.name}</p>
+                        <p className="text-xs text-[#c9a96e] mt-0.5">{'★'.repeat(confirmedBooking.hotel.stars)}</p>
                       </div>
                     </div>
 
@@ -433,38 +441,32 @@ const Hotelsurch = () => {
                       { icon: "👤", label: "Guest", value: confirmedBooking.guest.fullName },
                       { icon: "📧", label: "Email", value: confirmedBooking.guest.email },
                       { icon: "📱", label: "Phone", value: confirmedBooking.guest.phone },
-                      { icon: "📅", label: "Check-In", value: formatDate(confirmedBooking.stay.checkIn) },
-                      { icon: "📅", label: "Check-Out", value: formatDate(confirmedBooking.stay.checkOut) },
+                      { icon: "🛏️", label: "Room Type", value: confirmedBooking.guest.roomType },
+                      { icon: "🧑‍🤝‍🧑", label: "Guests", value: confirmedBooking.guest.guests },
+                      { icon: "📅", label: "Check-In", value: `${formatDate(confirmedBooking.stay.checkIn)}${confirmedBooking.stay.checkInTime ? " · " + confirmedBooking.stay.checkInTime : ""}` },
+                      { icon: "📅", label: "Check-Out", value: `${formatDate(confirmedBooking.stay.checkOut)}${confirmedBooking.stay.checkOutTime ? " · " + confirmedBooking.stay.checkOutTime : ""}` },
                       { icon: "🌙", label: "Nights", value: `${confirmedBooking.stay.nights} night${confirmedBooking.stay.nights > 1 ? "s" : ""}` },
                       { icon: "💳", label: "Payment", value: confirmedBooking.payment.method.replace("_", " ").toUpperCase() },
                     ].map(row => (
-                      <div key={row.label} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "7px 0", borderBottom: "1px dashed #f0e8d8" }}>
-                        <span style={{ fontSize: "13px", color: "#888" }}>{row.icon} {row.label}</span>
-                        <span style={{ fontSize: "13px", fontWeight: "600", color: "#1a1a1a" }}>{row.value}</span>
+                      <div key={row.label} className="flex justify-between items-center py-1.5 border-b border-dashed border-[#f0e8d8]">
+                        <span className="text-[13px] text-gray-400">{row.icon} {row.label}</span>
+                        <span className="text-[13px] font-semibold text-[#1a1a1a]">{row.value}</span>
                       </div>
                     ))}
 
                     {/* Total */}
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", paddingTop: "12px", marginTop: "4px" }}>
-                      <span style={{ fontSize: "14px", fontWeight: "700", color: "#1a1a1a" }}>💰 Total Paid</span>
-                      <span style={{ fontSize: "22px", fontWeight: "800", color: "#c9a96e" }}>
+                    <div className="flex justify-between items-center pt-3 mt-1">
+                      <span className="text-sm font-bold text-[#1a1a1a]">💰 Total Paid</span>
+                      <span className="text-2xl font-extrabold text-[#c9a96e]">
                         ₹{confirmedBooking.payment.totalAmount.toLocaleString()}
                       </span>
                     </div>
                   </div>
 
                   {/* Status pill */}
-                  <div style={{ marginBottom: "24px" }}>
-                    <span style={{
-                      display: "inline-flex", alignItems: "center", gap: "6px",
-                      background: "#f0fdf4", border: "1px solid #bbf7d0",
-                      borderRadius: "20px", padding: "8px 18px",
-                      fontSize: "13px", fontWeight: "600", color: "#16a34a",
-                    }}>
-                      <span style={{
-                        width: "8px", height: "8px", borderRadius: "50%",
-                        background: "#22c55e", display: "inline-block",
-                      }} />
+                  <div className="mb-6">
+                    <span className="inline-flex items-center gap-1.5 bg-green-50 border border-green-200 rounded-full px-4.5 py-2 text-[13px] font-semibold text-green-600">
+                      <span className="w-2 h-2 rounded-full bg-green-500 inline-block" />
                       Payment Status: Confirmed
                     </span>
                   </div>
@@ -472,15 +474,7 @@ const Hotelsurch = () => {
                   {/* Done button */}
                   <button
                     onClick={closeModal}
-                    style={{
-                      width: "100%", padding: "14px", background: "#1a1a1a",
-                      border: "none", borderRadius: "10px", color: "white",
-                      fontSize: "14px", fontWeight: "700", letterSpacing: "2px",
-                      textTransform: "uppercase", cursor: "pointer", fontFamily: "sans-serif",
-                      transition: "background 0.2s",
-                    }}
-                    onMouseEnter={e => e.currentTarget.style.background = "#c9a96e"}
-                    onMouseLeave={e => e.currentTarget.style.background = "#1a1a1a"}
+                    className="w-full py-3.5 bg-[#1a1a1a] border-none rounded-lg text-white text-sm font-bold tracking-[2px] uppercase cursor-pointer font-sans transition-colors duration-200 hover:bg-[#c9a96e]"
                   >
                     ✓ Done
                   </button>
@@ -488,125 +482,122 @@ const Hotelsurch = () => {
               </div>
 
             ) : (
-              /* ========== BOOKING FORM (original) ========== */
-              <>
-                {/* Modal Header */}
-                <div style={{ background: "#1a1a1a", padding: "20px 24px", borderRadius: "16px 16px 0 0", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              /* ========== BOOKING FORM —  ========== */
+              <form onSubmit={handleSubmit} className="w-full flex flex-col">
+
+                <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200">
                   <div>
-                    <p style={{ color: "#c9a96e", fontSize: "10px", letterSpacing: "3px", textTransform: "uppercase", fontFamily: "sans-serif" }}>Booking</p>
-                    <h2 style={{ color: "white", fontSize: "18px", fontFamily: "'Playfair Display', Georgia, serif", margin: "4px 0 0" }}>{bookingHotel.name}</h2>
+                    <h2 className="text-lg font-bold text-[#1a1a1a]">Book Your Stay</h2>
+                    <p className="text-sm text-gray-500">{bookingHotel.name} · ₹{bookingHotel.price}/night</p>
                   </div>
-                  <button onClick={closeModal}
-                    style={{ background: "transparent", border: "1px solid #444", color: "white", width: "32px", height: "32px", borderRadius: "50%", cursor: "pointer", fontSize: "16px", display: "flex", alignItems: "center", justifyContent: "center" }}>✕</button>
+                  <button type="button" onClick={closeModal}
+                    className="text-gray-400 hover:text-gray-700 text-xl leading-none">
+                    ✕
+                  </button>
                 </div>
 
-                {/* Hotel Summary Strip */}
-                <div style={{ background: "#faf7f2", padding: "12px 24px", borderBottom: "1px solid #f0e8d8", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                    <span style={{ color: "#c9a96e" }}>{'★'.repeat(bookingHotel.stars)}</span>
-                    <span style={{ fontSize: "13px", color: "#666" }}>📍 {bookingHotel.distance}</span>
-                  </div>
-                  <div style={{ textAlign: "right" }}>
-                    <span style={{ fontSize: "20px", fontWeight: "700", color: "#1a1a1a" }}>₹{bookingHotel.price}</span>
-                    <span style={{ fontSize: "12px", color: "#999", marginLeft: "4px" }}>/ night</span>
-                  </div>
-                </div>
+                <div className="px-6 py-5 space-y-4 flex flex-col">
 
-                {/* Form Body */}
-                <div style={{ padding: "24px" }}>
-
-                  {/* Guest Info Section */}
-                  <p style={{ fontSize: "11px", fontWeight: "700", letterSpacing: "2px", color: "#c9a96e", textTransform: "uppercase", marginBottom: "16px", fontFamily: "sans-serif" }}>Guest Information</p>
-
-                  <label style={labelStyle}>Full Name</label>
-                  <input type="text" placeholder="e.g. Rahul Sharma" value={form.fullName}
-                    onChange={e => { setForm({ ...form, fullName: e.target.value }); setErrors({ ...errors, fullName: "" }) }}
-                    style={{ ...inputStyle, borderColor: errors.fullName ? "#ef4444" : "#e2e8f0" }} />
-                  {errors.fullName && <p style={{ color: "#ef4444", fontSize: "12px", marginTop: "-10px", marginBottom: "10px" }}>⚠ {errors.fullName}</p>}
-
-                  <label style={labelStyle}>Email Address</label>
-                  <input type="email" placeholder="e.g. rahul@gmail.com" value={form.email}
-                    onChange={e => { setForm({ ...form, email: e.target.value }); setErrors({ ...errors, email: "" }) }}
-                    style={{ ...inputStyle, borderColor: errors.email ? "#ef4444" : "#e2e8f0" }} />
-                  {errors.email && <p style={{ color: "#ef4444", fontSize: "12px", marginTop: "-10px", marginBottom: "10px" }}>⚠ {errors.email}</p>}
-
-                  <label style={labelStyle}>Phone Number</label>
-                  <input type="tel" placeholder="e.g. 9876543210" maxLength={10} value={form.phone}
-                    onChange={e => { setForm({ ...form, phone: e.target.value.replace(/\D/, "") }); setErrors({ ...errors, phone: "" }) }}
-                    style={{ ...inputStyle, borderColor: errors.phone ? "#ef4444" : "#e2e8f0" }} />
-                  {errors.phone && <p style={{ color: "#ef4444", fontSize: "12px", marginTop: "-10px", marginBottom: "10px" }}>⚠ {errors.phone}</p>}
-
-                  {/* Stay Dates */}
-                  <p style={{ fontSize: "11px", fontWeight: "700", letterSpacing: "2px", color: "#c9a96e", textTransform: "uppercase", margin: "20px 0 16px", fontFamily: "sans-serif" }}>Stay Details</p>
-
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
+                  <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label style={labelStyle}>Check-In</label>
+                      <label className="text-sm text-gray-600 block mb-1">First Name</label>
+                      <input type="text" placeholder="First Name" value={form.firstName}
+                        onChange={e => { setForm({ ...form, firstName: e.target.value }); setErrors({ ...errors, firstName: "" }) }}
+                        className={`w-full h-12 px-4 border rounded-md text-sm outline-none bg-white focus:border-[#1a1a1a] ${errors.firstName ? "border-red-400" : "border-gray-300"}`} />
+                      {errors.firstName && <p className="text-red-500 text-xs mt-1">{errors.firstName}</p>}
+                    </div>
+                    <div>
+                      <label className="text-sm text-gray-600 block mb-1">Last Name</label>
+                      <input type="text" placeholder="Last Name" value={form.lastName}
+                        onChange={e => { setForm({ ...form, lastName: e.target.value }); setErrors({ ...errors, lastName: "" }) }}
+                        className={`w-full h-12 px-4 border rounded-md text-sm outline-none bg-white focus:border-[#1a1a1a] ${errors.lastName ? "border-red-400" : "border-gray-300"}`} />
+                      {errors.lastName && <p className="text-red-500 text-xs mt-1">{errors.lastName}</p>}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="text-sm text-gray-600 block mb-1">Email</label>
+                    <input type="email" placeholder="you@example.com" value={form.email}
+                      onChange={e => { setForm({ ...form, email: e.target.value }); setErrors({ ...errors, email: "" }) }}
+                      className={`w-full h-12 px-4 border rounded-md text-sm outline-none bg-white focus:border-[#1a1a1a] ${errors.email ? "border-red-400" : "border-gray-300"}`} />
+                    {errors.email && <p className="text-red-500 text-xs mt-1">{errors.email}</p>}
+                  </div>
+
+                  <div>
+                    <label className="text-sm text-gray-600 block mb-1">Phone</label>
+                    <input type="tel" placeholder="10-digit mobile number" value={form.phone} maxLength={10}
+                      onChange={e => { setForm({ ...form, phone: e.target.value.replace(/\D/, "") }); setErrors({ ...errors, phone: "" }) }}
+                      className={`w-full h-12 px-4 border rounded-md text-sm outline-none bg-white focus:border-[#1a1a1a] ${errors.phone ? "border-red-400" : "border-gray-300"}`} />
+                    {errors.phone && <p className="text-red-500 text-xs mt-1">{errors.phone}</p>}
+                  </div>
+
+                  <div>
+                    <label className="text-sm text-gray-600 block mb-1">Room Type</label>
+                    <select value={form.roomType}
+                      onChange={e => { setForm({ ...form, roomType: e.target.value }); setErrors({ ...errors, roomType: "" }) }}
+                      className={`w-full h-12 px-4 border rounded-md text-sm outline-none bg-white focus:border-[#1a1a1a] ${errors.roomType ? "border-red-400" : "border-gray-300"}`}>
+                      {roomTypes.map(rt => <option key={rt.value} value={rt.value}>{rt.label}</option>)}
+                    </select>
+                    {errors.roomType && <p className="text-red-500 text-xs mt-1">{errors.roomType}</p>}
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="text-sm text-gray-600 block mb-1">Check-In</label>
                       <input type="date" value={form.checkIn}
                         onChange={e => { setForm({ ...form, checkIn: e.target.value }); setErrors({ ...errors, checkIn: "" }) }}
-                        style={{ ...inputStyle, borderColor: errors.checkIn ? "#ef4444" : "#e2e8f0" }} />
-                      {errors.checkIn && <p style={{ color: "#ef4444", fontSize: "12px", marginTop: "-10px", marginBottom: "10px" }}>⚠ {errors.checkIn}</p>}
+                        className={`w-full h-12 px-4 border rounded-md text-sm outline-none bg-white focus:border-[#1a1a1a] ${errors.checkIn ? "border-red-400" : "border-gray-300"}`} />
+                      {errors.checkIn && <p className="text-red-500 text-xs mt-1">{errors.checkIn}</p>}
                     </div>
                     <div>
-                      <label style={labelStyle}>Check-Out</label>
+                      <label className="text-sm text-gray-600 block mb-1">Check-Out</label>
                       <input type="date" value={form.checkOut}
                         onChange={e => { setForm({ ...form, checkOut: e.target.value }); setErrors({ ...errors, checkOut: "" }) }}
-                        style={{ ...inputStyle, borderColor: errors.checkOut ? "#ef4444" : "#e2e8f0" }} />
-                      {errors.checkOut && <p style={{ color: "#ef4444", fontSize: "12px", marginTop: "-10px", marginBottom: "10px" }}>⚠ {errors.checkOut}</p>}
+                        className={`w-full h-12 px-4 border rounded-md text-sm outline-none bg-white focus:border-[#1a1a1a] ${errors.checkOut ? "border-red-400" : "border-gray-300"}`} />
+                      {errors.checkOut && <p className="text-red-500 text-xs mt-1">{errors.checkOut}</p>}
                     </div>
                   </div>
 
-                  {/* Nights preview */}
-                  {nights > 0 && (
-                    <div style={{ background: "#faf7f2", border: "1px solid #f0e8d8", borderRadius: "8px", padding: "10px 14px", marginBottom: "14px", display: "flex", justifyContent: "space-between" }}>
-                      <span style={{ fontSize: "13px", color: "#666" }}>🌙 {nights} night{nights > 1 ? "s" : ""}</span>
-                      <span style={{ fontSize: "13px", fontWeight: "700", color: "#1a1a1a" }}>₹{bookingHotel.price} × {nights} = ₹{totalPrice.toLocaleString()}</span>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="text-sm text-gray-600 block mb-1">Guests</label>
+                      <select value={form.guests}
+                        onChange={e => setForm({ ...form, guests: e.target.value })}
+                        className="w-full h-12 px-4 border border-gray-300 rounded-md text-sm outline-none bg-white focus:border-[#1a1a1a]">
+                        {Array.from({ length: 10 }, (_, i) => i + 1).map(n => (
+                          <option key={n} value={n}>{n}</option>
+                        ))}
+                      </select>
                     </div>
-                  )}
-
-                  {/* Payment */}
-                  <p style={{ fontSize: "11px", fontWeight: "700", letterSpacing: "2px", color: "#c9a96e", textTransform: "uppercase", margin: "20px 0 16px", fontFamily: "sans-serif" }}>Payment Method</p>
-
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px", marginBottom: "20px" }}>
-                    {[
-                      { value: "credit_card", label: "💳 Credit Card" },
-                      { value: "debit_card", label: "🏦 Debit Card" },
-                      { value: "upi", label: "📱 UPI" },
-                      { value: "net_banking", label: "🌐 Net Banking" },
-                    ].map(opt => (
-                      <div key={opt.value} onClick={() => setForm({ ...form, payment: opt.value })}
-                        style={{
-                          padding: "10px 14px", borderRadius: "8px", cursor: "pointer", fontSize: "13px",
-                          border: form.payment === opt.value ? "2px solid #c9a96e" : "1px solid #e2e8f0",
-                          background: form.payment === opt.value ? "#faf7f2" : "white",
-                          fontWeight: form.payment === opt.value ? "600" : "400",
-                          color: form.payment === opt.value ? "#1a1a1a" : "#555",
-                          transition: "all 0.15s",
-                        }}
-                      >{opt.label}</div>
-                    ))}
+                    <div>
+                      <label className="text-sm text-gray-600 block mb-1">Payment</label>
+                      <select value={form.payment}
+                        onChange={e => setForm({ ...form, payment: e.target.value })}
+                        className="w-full h-12 px-4 border border-gray-300 rounded-md text-sm outline-none bg-white focus:border-[#1a1a1a]">
+                        <option value="credit_card">Credit Card</option>
+                        <option value="debit_card">Debit Card</option>
+                        <option value="upi">UPI</option>
+                        <option value="net_banking">Net Banking</option>
+                      </select>
+                    </div>
                   </div>
 
-                  {/* Total & Confirm */}
-                  {nights > 0 && (
-                    <div style={{ background: "#1a1a1a", borderRadius: "10px", padding: "14px 18px", marginBottom: "16px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                      <span style={{ color: "#c9a96e", fontSize: "12px", letterSpacing: "1px", textTransform: "uppercase" }}>Total Amount</span>
-                      <span style={{ color: "white", fontSize: "22px", fontWeight: "700" }}>₹{totalPrice.toLocaleString()}</span>
-                    </div>
-                  )}
+                  <div className="space-y-4 pt-2">
+                    {nights > 0 && (
+                      <div className="flex justify-between items-center bg-gray-50 rounded-md px-4 py-3 text-sm">
+                        <span className="text-gray-600">{nights} night{nights > 1 ? "s" : ""} × ₹{bookingHotel.price}</span>
+                        <span className="font-bold text-[#1a1a1a]">₹{totalPrice.toLocaleString()}</span>
+                      </div>
+                    )}
 
-                  <button onClick={handleConfirm}
-                    style={{
-                      width: "100%", padding: "14px", background: "#c9a96e", border: "none",
-                      borderRadius: "10px", color: "#1a1a1a", fontSize: "14px", fontWeight: "700",
-                      letterSpacing: "2px", textTransform: "uppercase", cursor: "pointer",
-                      fontFamily: "sans-serif", transition: "background 0.2s",
-                    }}
-                    onMouseEnter={e => e.currentTarget.style.background = "#a07840"}
-                    onMouseLeave={e => e.currentTarget.style.background = "#c9a96e"}
-                  >✓ Confirm Booking</button>
+                    <button type="submit" disabled={submitting}
+                      className={`w-full h-11 rounded-md text-white text-sm font-semibold transition-colors ${submitting ? "bg-gray-400 cursor-not-allowed" : "bg-[#1a1a1a] hover:bg-[#c9a96e] cursor-pointer"}`}
+                    >
+                      {submitting ? "Booking..." : "Book Now"}
+                    </button>
+                  </div>
                 </div>
-              </>
+              </form>
             )}
 
           </div>

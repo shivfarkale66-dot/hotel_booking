@@ -17,12 +17,11 @@ function Login() {
     });
   };
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = (e) => {
     e.preventDefault();
 
-    // JSON Server se users fetch karo
-    const res = await fetch("http://localhost:3000/signupdata");
-    const users = await res.json();
+    // localStorage se signup wale users nikalo
+    const users = JSON.parse(localStorage.getItem("user")) || [];
 
     const alreadyUser = users.find(
       (user) => user.gmail.toLowerCase() === form.gmail.toLowerCase()

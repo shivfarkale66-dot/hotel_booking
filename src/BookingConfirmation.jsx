@@ -52,7 +52,7 @@ const BookingConfirmation = () => {
     const matchSearch =
       b.guest.fullName.toLowerCase().includes(q) ||
       b.guest.email.toLowerCase().includes(q) ||
-      b.guest.phone.includes(q)
+      (b.guest.phone || "").includes(q)
     const matchStatus = filterStatus === "All Bookings" || b.payment.status === filterStatus
     return matchSearch && matchStatus
   })
@@ -75,7 +75,7 @@ const BookingConfirmation = () => {
   const startRowEdit = (b) => {
     setEditingRowId(b.bookingId)
     setRowEditForm({
-      fullName: b.guest.fullName, email: b.guest.email, phone: b.guest.phone,
+      fullName: b.guest.fullName, email: b.guest.email, phone: b.guest.phone || "",
       checkIn: b.stay.checkIn, checkOut: b.stay.checkOut, status: b.payment.status,
     })
   }
@@ -371,7 +371,7 @@ const BookingConfirmation = () => {
 
                     {isEditingThis
                       ? <input value={rowEditForm.phone} maxLength={10} onChange={e => setRowEditForm({ ...rowEditForm, phone: e.target.value.replace(/\D/, "") })} style={inputRowStyle} />
-                      : <span style={{ fontSize: "12px", color: "#64748b" }}>+91 {b.guest.phone}</span>
+                      : <span style={{ fontSize: "12px", color: "#64748b" }}>{b.guest.phone ? `+91 ${b.guest.phone}` : "—"}</span>
                     }
 
                     <span style={{ fontSize: "12px", color: "#e2e8f0", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{b.hotel.name}</span>
@@ -530,27 +530,60 @@ const BookingConfirmation = () => {
                         </div>
                       )}
 
-                      
-
-                     
+                      <div style={{ display: "flex", gap: "10px" }}>
+                        <button onClick={() => { setIsEditing(false); setEditErrors({}) }}
+                          style={{ flex: 1, padding: "12px", background: "white", border: "2px solid #e2e8f0", borderRadius: "8px", color: "#64748b", cursor: "pointer", fontWeight: "600" }}>
+                          Cancel
+                        </button>
+                        <button onClick={handleSaveEdit}
+                          style={{ flex: 1, padding: "12px", background: "#1a1a1a", border: "none", borderRadius: "8px", color: "white", fontWeight: "700", cursor: "pointer" }}>
+                          Save Changes
+                        </button>
+                      </div>
                     </div>
                   </div>
 
                 ) : (
-               
+
                   <>
-                   
+                    <div style={dCardStyle}>
+                      {dCardHeader("🏨", "Hotel Details")}
+                      <DTableRow icon="🏨" label="Hotel" value={booking.hotel.name} />
+                      <DTableRow icon="⭐" label="Rating" value={`${'★'.repeat(booking.hotel.stars)}`} highlight />
+                      <DTableRow icon="📍" label="Distance" value={booking.hotel.distance} last />
+                    </div>
 
-                    
+                    <div style={dCardStyle}>
+                      {dCardHeader("👤", "Guest Details")}
+                      <DTableRow icon="👤" label="Name" value={booking.guest.fullName} />
+                      <DTableRow icon="📧" label="Email" value={booking.guest.email} />
+                      <DTableRow icon="📱" label="Phone" value={booking.guest.phone || "—"} />
+                      <DTableRow icon="🛏️" label="Room Type" value={booking.guest.roomType} last />
+                    </div>
 
-                   
+                    <div style={dCardStyle}>
+                      {dCardHeader("📅", "Stay Details")}
+                      <DTableRow icon="📅" label="Check-In" value={formatDate(booking.stay.checkIn)} />
+                      <DTableRow icon="📅" label="Check-Out" value={formatDate(booking.stay.checkOut)} />
+                      <DTableRow icon="🌙" label="Nights" value={booking.stay.nights} />
+                      <DTableRow icon="💰" label="Total Amount" value={`₹${booking.payment.totalAmount.toLocaleString()}`} highlight last />
+                    </div>
 
-                  
+                    {!isCancelled && (
+                      <div style={{ display: "flex", gap: "10px", marginTop: "8px" }}>
+                        <button onClick={() => setShowCancelConfirm(true)}
+                          style={{ flex: 1, padding: "13px", background: "white", border: "2px solid #fca5a5", borderRadius: "8px", color: "#dc2626", fontWeight: "700", cursor: "pointer" }}>
+                          🚫 Cancel Booking
+                        </button>
+                        <button onClick={() => setShowDeleteConfirm(true)}
+                          style={{ flex: 1, padding: "13px", background: "#1a1a1a", border: "none", borderRadius: "8px", color: "white", fontWeight: "700", cursor: "pointer" }}>
+                          🗑️ Delete Record
+                        </button>
+                      </div>
+                    )}
                   </>
                 )}
 
-              
-              
               </>
             )}
           </div>

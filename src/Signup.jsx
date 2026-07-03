@@ -20,7 +20,7 @@ function Signup() {
     });
   };
 
-  const submit = async (e) => {
+  const submit = (e) => {
     e.preventDefault();
 
     if (
@@ -39,33 +39,29 @@ function Signup() {
       return;
     }
 
-    // Check if user already exists
-    const res = await fetch("http://localhost:3000/signupdata");
-    const users = await res.json();
+    // Existing users nikalo localStorage se
+    let users = JSON.parse(localStorage.getItem("user")) || [];
 
-    const alreadyUser = users.find(
-      (user) => user.gmail.toLowerCase() === form.gmail.toLowerCase()
-    );
+    // Check karo user pehle se exist to nahi karta (email ke basis par)
+    const alreadyUser = users.find((u) => u.gmail === form.gmail);
 
     if (alreadyUser) {
       alert("User already exists");
       return;
     }
 
-    // POST to JSON Server
-    await fetch("http://localhost:3000/signupdata", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        username: form.username,
-        gmail: form.gmail,
-        number: form.number,
-        password: form.password,
-        createdAt: new Date().toISOString(),
-      }),
-    });
+    // Naya user object banao
+    const newUser = {
+      username: form.username,
+      gmail: form.gmail,
+      number: form.number,
+      password: form.password,
+      createdAt: new Date().toISOString(),
+    };
+
+    // Users array me add karo aur localStorage me save karo
+    users.push(newUser);
+    localStorage.setItem("user", JSON.stringify(users));
 
     alert("Signup Successful");
 

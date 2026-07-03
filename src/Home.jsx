@@ -185,8 +185,8 @@ let Home = () => {
       >
         <ul>
           <li onClick={() => setOpen(false)}><FaHome /> About</li>
-          <li onClick={() => setOpen(false)}><FaHotel /> Rent Room</li>
-          <li onClick={() => setOpen(false)}>🛏️ Flat Rooms</li>
+      
+          <li onClick={() => { setOpen(false); navigate("/booking-confirmation"); }}>🛏️ Booking Check</li>
           <li onClick={() => setOpen(false)}><FaInfoCircle /> Information</li>
           <li onClick={() => setOpen(false)}><FaCommentDots /> Feedback</li>
           <li onClick={() => setOpen(false)}><FaGlobe /> English / Hindi</li>
