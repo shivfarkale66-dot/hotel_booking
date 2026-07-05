@@ -435,7 +435,7 @@ let Home = () => {
             </div>
           </div>
           <div className="text-center text-gray-400">
-            © 2026 Luxury Hotel. All Rights Reserved.
+            © 2026 LuxurY Hotel. All Rights Reserved.
           </div>
         </div>
       </footer>
