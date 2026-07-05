@@ -20,9 +20,23 @@ const BookingConfirmation = () => {
   const [rowEditForm, setRowEditForm] = useState({})
   const [activeTab, setActiveTab] = useState("table")
 
+  // ✅ Sirf logged-in gmail ki bookings dikhengi — ye "dashboard" ka core fix hai.
+  const loggedInUser = JSON.parse(localStorage.getItem("loggedInUser") || "null")
+
   useEffect(() => {
+    // Login guard: bina login kiye koi bookings dashboard nahi dekh sakta.
+    if (!loggedInUser) {
+      alert("Apni bookings dekhne ke liye pehle login karein")
+      navigate("/login")
+      return
+    }
+
     const stored = JSON.parse(localStorage.getItem("nexus_bookings") || "[]")
-    setAllBookings(stored)
+    // Purani bookings jinme ownerGmail nahi tha unhe unke guest.email
+    // ke basis par match kar dete hain, warna wo kisi ko bhi dikh jayengi.
+    const myEmail = loggedInUser.gmail.toLowerCase()
+    const mine = stored.filter(b => (b.ownerGmail || b.guest?.email || "").toLowerCase() === myEmail)
+    setAllBookings(mine)
     if (booking) {
       setEditForm({
         fullName: booking.guest.fullName,
@@ -94,7 +108,10 @@ const BookingConfirmation = () => {
         lastEditedAt: new Date().toISOString(),
       }
       localStorage.setItem("nexus_bookings", JSON.stringify(all))
-      setAllBookings(all)
+      // Store me sab users ki bookings hoti hain — state me hamesha sirf
+      // apni (loggedInUser.gmail) wali dobara filter karke rakhte hain.
+      const myEmail = loggedInUser.gmail.toLowerCase()
+      setAllBookings(all.filter(b => (b.ownerGmail || b.guest?.email || "").toLowerCase() === myEmail))
       if (booking && booking.bookingId === bookingId) setBooking(all[idx])
     }
     setEditingRowId(null)
@@ -104,7 +121,8 @@ const BookingConfirmation = () => {
     const all = JSON.parse(localStorage.getItem("nexus_bookings") || "[]")
     const updated = all.filter(b => b.bookingId !== bookingId)
     localStorage.setItem("nexus_bookings", JSON.stringify(updated))
-    setAllBookings(updated)
+    const myEmail = loggedInUser.gmail.toLowerCase()
+    setAllBookings(updated.filter(b => (b.ownerGmail || b.guest?.email || "").toLowerCase() === myEmail))
     if (booking && booking.bookingId === bookingId) navigate("/")
   }
 
@@ -137,7 +155,7 @@ const BookingConfirmation = () => {
     const idx = all.findIndex(b => b.bookingId === booking.bookingId)
     if (idx !== -1) { all[idx] = updatedBooking; localStorage.setItem("nexus_bookings", JSON.stringify(all)) }
     setBooking(updatedBooking)
-    setAllBookings(all)
+    setAllBookings(all.filter(b => (b.ownerGmail || b.guest?.email || "").toLowerCase() === loggedInUser.gmail.toLowerCase()))
     setIsEditing(false)
     setSaveSuccess(true)
     setTimeout(() => setSaveSuccess(false), 3000)
@@ -150,7 +168,7 @@ const BookingConfirmation = () => {
     const idx = all.findIndex(b => b.bookingId === booking.bookingId)
     if (idx !== -1) { all[idx] = updatedBooking; localStorage.setItem("nexus_bookings", JSON.stringify(all)) }
     setBooking(updatedBooking)
-    setAllBookings(all)
+    setAllBookings(all.filter(b => (b.ownerGmail || b.guest?.email || "").toLowerCase() === loggedInUser.gmail.toLowerCase()))
     setIsCancelled(true)
     setShowCancelConfirm(false)
   }
@@ -254,14 +272,18 @@ const BookingConfirmation = () => {
           </div>
           <span style={{ color: "white", fontFamily: "Georgia,serif", fontSize: "16px", letterSpacing: "5px" }}>NEXUS</span>
         </div>
-        <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
+        <div className="flex gap-2.5 items-center">
           <button onClick={() => navigate(-1)}
-            style={{ background: "transparent", border: "1px solid #1a2a40", color: "#c9a96e", padding: "7px 18px", borderRadius: "4px", cursor: "pointer", fontSize: "12px" }}>
+            className="border border-[#1a2a40] text-[#c9a96e] px-4 py-1.5 rounded text-xs bg-transparent hover:bg-[#1a2a40] transition">
             ← Back
+          </button>
+          <button onClick={() => navigate("/profile")}
+            className="border border-[#1a2a40] text-[#c9a96e] px-4 py-1.5 rounded text-xs bg-transparent hover:bg-[#1a2a40] transition">
+            👤 Profile
           </button>
           {activeTab === "detail" && !isCancelled && !isEditing && (
             <button onClick={() => setIsEditing(true)}
-              style={{ background: "#1a1a1a", border: "1px solid #333", color: "white", padding: "7px 18px", borderRadius: "4px", cursor: "pointer", fontSize: "12px", fontWeight: "700" }}>
+              className="bg-[#1a1a1a] border border-[#333] text-white px-4 py-1.5 rounded text-xs font-bold">
               ✏️ Edit
             </button>
           )}
@@ -271,7 +293,7 @@ const BookingConfirmation = () => {
       {/* ===== TABS ===== */}
       <div style={{ background: "#091221", borderBottom: "1px solid #1a2a40", display: "flex" }}>
         {[
-          { key: "table", label: "📋 All Bookings" },
+          { key: "table", label: "📋 My Bookings" },
       
         ].map(tab => (
           <button key={tab.key} onClick={() => setActiveTab(tab.key)}

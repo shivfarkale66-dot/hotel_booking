@@ -10,11 +10,13 @@ import backimg from './assets/background.jpg';
 import vedio from './assets/vedio.mp4';
 import './Tailwind.css';
 import RoomsPage from "./Rooms";
+import { useLanguage } from "./LanguageContext";
 
 
 let Home = () => {
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
+  const { t, toggleLanguage, language } = useLanguage();
 
   const [destination, setDestination] = useState("");
   const [checkIn, setCheckIn] = useState("");
@@ -131,7 +133,13 @@ let Home = () => {
         <div className="right">
           {loggedInUser ? (
             <>
-              <span style={{ color: "white", fontSize: "14px", fontWeight: "500" }}>
+              {/* FIX: navbar ka background white hai, lekin text color bhi white tha —
+                  isliye username kabhi dikhta hi nahi tha. Ab dark color kiya hai. */}
+              <span
+                style={{ color: "#1a1a1a", fontSize: "14px", fontWeight: "600", cursor: "pointer" }}
+                onClick={() => navigate("/profile")}
+                title="View Profile"
+              >
                 👋 {loggedInUser.username}
               </span>
               <button
@@ -149,16 +157,16 @@ let Home = () => {
     cursor: "pointer",
     transition: "all 0.3s ease"}}
               >
-                <FaSignOutAlt /> Logout
+                <FaSignOutAlt /> {t("logout")}
               </button>
             </>
           ) : (
             <>
               <Link to="/login">
-                <button className="signup-btn"><FaUser /> Login</button>
+                <button className="signup-btn"><FaUser /> {t("login")}</button>
               </Link>
               <Link to="/signup">
-                <button className="signup-btn"><FaUserPlus /> Sign Up</button>
+                <button className="signup-btn"><FaUserPlus /> {t("signup")}</button>
               </Link>
             </>
           )}
@@ -184,25 +192,32 @@ let Home = () => {
         style={{ zIndex: 50 }}
       >
         <ul>
-          <li onClick={() => setOpen(false)}><FaHome /> About</li>
-      
-          <li onClick={() => { setOpen(false); navigate("/booking-confirmation"); }}>🛏️ Booking Check</li>
-          <li onClick={() => setOpen(false)}><FaInfoCircle /> Information</li>
-          <li onClick={() => setOpen(false)}><FaCommentDots /> Feedback</li>
-          <li onClick={() => setOpen(false)}><FaGlobe /> English / Hindi</li>
+          <li onClick={() => { setOpen(false); navigate("/about"); }}><FaHome /> {t("about")}</li>
+
+          {loggedInUser && (
+            <>
+              <li onClick={() => { setOpen(false); navigate("/booking-confirmation"); }}>📊 {t("myDashboard")}</li>
+              <li onClick={() => { setOpen(false); navigate("/profile"); }}><FaUser /> {t("myProfile")}</li>
+            </>
+          )}
+          <li onClick={() => { setOpen(false); navigate("/information"); }}><FaInfoCircle /> {t("information")}</li>
+          <li onClick={() => { setOpen(false); navigate("/feedback"); }}><FaCommentDots /> {t("feedback")}</li>
+          <li onClick={toggleLanguage}>
+            <FaGlobe /> {t("language")} <span style={{ marginLeft: 6, fontSize: 11, color: "#c9a96e" }}>({language === "en" ? "EN" : "HI"})</span>
+          </li>
 
           {/* ✅ Sidebar mein bhi conditional */}
           {loggedInUser ? (
             <li onClick={handleLogout} style={{ color: "#ef4444" }}>
-              <FaSignOutAlt /> Logout
+              <FaSignOutAlt /> {t("logout")}
             </li>
           ) : (
             <>
               <li onClick={() => { setOpen(false); navigate("/login"); }}>
-                <FaUser /> Login
+                <FaUser /> {t("login")}
               </li>
               <li onClick={() => { setOpen(false); navigate("/signup"); }}>
-                <FaUserPlus /> Sign Up
+                <FaUserPlus /> {t("signup")}
               </li>
             </>
           )}
@@ -222,23 +237,22 @@ let Home = () => {
         >
           <div className="absolute top-[200px] left-[250px]">
             <p className="text-yellow-400 text-lg font-semibold">
-              ⭐ Luxury Hotel & Resort
+              {t("heroTag")}
             </p>
             <h1 className="w-[600px] text-6xl text-white font-bold mt-3 leading-tight">
-              Enjoy A Luxury Experience
+              {t("heroTitle")}
             </h1>
             <p className="w-[500px] text-white text-lg mt-4">
-              Discover comfortable rooms, world-class facilities, and
-              unforgettable experiences for your perfect vacation.
+              {t("heroDesc")}
             </p>
             <div className="mt-8 flex gap-4">
               <button className="bg-blue-600 text-white px-8 py-3 rounded-lg hover:bg-blue-700 border w-[120px] h-[50px]">
-                Book Now
+                {t("bookNow")}
               </button>
               <button
   onClick={() => navigate("/rooms")}
   className="border border-white text-white px-8 py-3 rounded-lg hover:bg-white hover:text-black transition font-medium">
-  Premium Rooms
+  {t("premiumRooms")}
 </button>
             </div>
           </div>
@@ -250,17 +264,17 @@ let Home = () => {
           <div className="bg-white p-4 w-[100%] max-w-6xl">
             <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
               <div className="border-r pr-4">
-                <label className="text-sm font-semibold text-gray-700">Destination</label>
+                <label className="text-sm font-semibold text-gray-700">{t("destination")}</label>
                 <input
                   type="text"
-                  placeholder="Where are you going?"
+                  placeholder={t("destinationPh")}
                   className="w-full mt-2 outline-none text-gray-500"
                   value={destination}
                   onChange={(e) => setDestination(e.target.value)}
                 />
               </div>
               <div className="border-r pr-4">
-                <label className="text-sm font-semibold text-gray-700">Check-in</label>
+                <label className="text-sm font-semibold text-gray-700">{t("checkIn")}</label>
                 <input
                   type="date"
                   className="w-full mt-2 outline-none text-gray-500"
@@ -270,7 +284,7 @@ let Home = () => {
                 />
               </div>
               <div className="border-r pr-4">
-                <label className="text-sm font-semibold text-gray-700">Check-out</label>
+                <label className="text-sm font-semibold text-gray-700">{t("checkOut")}</label>
                 <input
                   type="date"
                   className="w-full mt-2 outline-none text-gray-500"
@@ -280,7 +294,7 @@ let Home = () => {
                 />
               </div>
               <div className="border-r pr-4">
-                <label className="text-sm font-semibold text-gray-700">Guests & Rooms</label>
+                <label className="text-sm font-semibold text-gray-700">{t("guestsRooms")}</label>
                 <select
                   className="w-full mt-2 outline-none text-gray-500"
                   value={guests}
@@ -296,7 +310,7 @@ let Home = () => {
                   className="w-full h-[50px] bg-blue-600 text-white py-3 rounded-lg hover:bg-blue-700 transition"
                   onClick={handleSearch}
                 >
-                  Search Hotels
+                  {t("searchHotels")}
                 </button>
               </div>
             </div>
@@ -317,8 +331,8 @@ let Home = () => {
 
         <br /><br />
         <div className="justify-center bg-white w-full h-[50px] text-sm">
-          <h3 className="flex justify-center text-2xl"><b>OUR ROOMS & SUITES</b></h3>
-          <h1 className="flex justify-center">Discover Our Best Rooms</h1>
+          <h3 className="flex justify-center text-2xl"><b>{t("ourRooms")}</b></h3>
+          <h1 className="flex justify-center">{t("discoverRooms")}</h1>
           <h1 className="flex justify-center">...*...</h1>
         </div>
 
@@ -393,17 +407,17 @@ let Home = () => {
               </p>
             </div>
             <div>
-              <h3 className="text-xl font-semibold mb-4">Quick Links</h3>
+              <h3 className="text-xl font-semibold mb-4">{t("quickLinks")}</h3>
               <ul className="space-y-2 text-gray-400">
-                <li><a href="#" className="hover:text-white">Home</a></li>
-                <li><a href="#" className="hover:text-white">Rooms</a></li>
-                <li><a href="#" className="hover:text-white">Services</a></li>
-                <li><a href="#" className="hover:text-white">About Us</a></li>
-                <li><a href="#" className="hover:text-white">Contact</a></li>
+                <li><span onClick={() => navigate("/")} className="hover:text-white cursor-pointer">{t("home")}</span></li>
+                <li><span onClick={() => navigate("/rooms")} className="hover:text-white cursor-pointer">Rooms</span></li>
+                <li><span onClick={() => navigate("/rooms")} className="hover:text-white cursor-pointer">Services</span></li>
+                <li><span onClick={() => navigate("/about")} className="hover:text-white cursor-pointer">{t("about")}</span></li>
+                <li><span onClick={() => navigate("/feedback")} className="hover:text-white cursor-pointer">Contact</span></li>
               </ul>
             </div>
             <div>
-              <h3 className="text-xl font-semibold mb-4">Contact Us</h3>
+              <h3 className="text-xl font-semibold mb-4">{t("contactUs")}</h3>
               <ul className="space-y-2 text-gray-400">
                 <li>📍 56 Luxury Street, Bhopal</li>
                 <li>📞 +91 84500 76299</li>
@@ -411,7 +425,7 @@ let Home = () => {
               </ul>
             </div>
             <div>
-              <h3 className="text-xl font-semibold mb-4">Follow Us</h3>
+              <h3 className="text-xl font-semibold mb-4">{t("followUs")}</h3>
               <div className="flex gap-4 text-2xl">
                 <a href="#" className="hover:text-yellow-400">📘</a>
                 <a href="#" className="hover:text-yellow-400">📷</a>

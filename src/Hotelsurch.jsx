@@ -123,7 +123,12 @@ const Hotelsurch = () => {
 
     setBookingHotel(hotel)
     setForm({
-      firstName: "", lastName: "", email: "", phone: "", roomType: "",
+      // FIX: email ab loggedInUser ke gmail se auto-fill hoti hai (readOnly niche form me),
+      // taki booking hamesha usi gmail ke naam par save ho jisse login kiya gaya hai —
+      // koi bhi random/dusra email daal kar apni booking kisi aur ke account me mix na kar sake.
+      firstName: loggedInUser.username?.split(" ")[0] || "",
+      lastName: loggedInUser.username?.split(" ").slice(1).join(" ") || "",
+      email: loggedInUser.gmail || "", phone: "", roomType: "",
       checkIn: checkIn || "", checkInTime: "", checkOut: checkOut || "", checkOutTime: "",
       guests: "1", payment: "credit_card",
     })
@@ -169,9 +174,14 @@ const Hotelsurch = () => {
     const nights = calcNights()
     const totalPrice = nights * parseInt(bookingHotel.price)
 
+    // Jis gmail se login kiya hai wahi booking ka "owner" hai — isi field se
+    // BookingConfirmation dashboard filter karega ki kis user ki kaunsi booking hai.
+    const loggedInUser = JSON.parse(localStorage.getItem("loggedInUser"))
+
     const bookingData = {
       bookingId: "NXS" + Date.now(),
       bookedAt: new Date().toISOString(),
+      ownerGmail: (loggedInUser?.gmail || form.email).toLowerCase(),
       hotel: {
         id: bookingHotel.id,
         name: bookingHotel.name,
@@ -297,6 +307,13 @@ const Hotelsurch = () => {
 
           <button className="bg-transparent border border-[#c9a96e] text-[#c9a96e] px-6 py-2.5 text-[11px] font-sans tracking-[3px] uppercase font-semibold cursor-pointer rounded-sm shrink-0 transition-colors duration-200 hover:bg-[#c9a96e] hover:text-[#1a1a1a]">
             Search
+          </button>
+
+          <button
+            onClick={() => navigate(-1)}
+            className="bg-transparent border border-[#333] text-white px-4 py-2.5 text-[11px] font-sans tracking-[2px] uppercase cursor-pointer rounded-sm shrink-0 transition-colors duration-200 hover:bg-[#2a2a2a]"
+          >
+            ← Back
           </button>
         </div>
 
@@ -518,8 +535,11 @@ const Hotelsurch = () => {
                   <div>
                     <label className="text-sm text-gray-600 block mb-1">Email</label>
                     <input type="email" placeholder="you@example.com" value={form.email}
+                      readOnly
+                      title="Ye aapke login gmail se auto-fill hai, isse change nahi kiya ja sakta"
                       onChange={e => { setForm({ ...form, email: e.target.value }); setErrors({ ...errors, email: "" }) }}
-                      className={`w-full h-12 px-4 border rounded-md text-sm outline-none bg-white focus:border-[#1a1a1a] ${errors.email ? "border-red-400" : "border-gray-300"}`} />
+                      className={`w-full h-12 px-4 border rounded-md text-sm outline-none bg-gray-100 text-gray-600 cursor-not-allowed focus:border-[#1a1a1a] ${errors.email ? "border-red-400" : "border-gray-300"}`} />
+                    <p className="text-gray-400 text-xs mt-1">🔒 </p>
                     {errors.email && <p className="text-red-500 text-xs mt-1">{errors.email}</p>}
                   </div>
 

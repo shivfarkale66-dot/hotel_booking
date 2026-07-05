@@ -78,9 +78,16 @@ function Signup() {
 
   return (
     <div
-      className="min-h-screen flex justify-center items-center bg-cover bg-center px-4"
+      className="relative min-h-screen flex justify-center items-center bg-cover bg-center px-4"
       style={{ backgroundImage: `url(${bagimg})` }}
     >
+      <button
+        onClick={() => navigate(-1)}
+        className="absolute top-6 left-6 border border-white/30 text-white px-4 py-1.5 rounded text-xs bg-white/10 backdrop-blur hover:bg-white/20 transition"
+      >
+        ← Back
+      </button>
+
       <form
         onSubmit={submit}
         className="w-full max-w-md p-8 rounded-3xl

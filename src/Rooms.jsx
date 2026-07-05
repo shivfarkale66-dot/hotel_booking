@@ -147,7 +147,10 @@ const RoomsPage = () => {
       navigate("/login");
       return;
     }
-    navigate(`/booking/${hotel.id}`);
+    // FIX: "/booking/:id" route App.jsx me exist nahi karta tha (404/blank page error).
+    // Actual booking flow Hotelsurch.jsx me hai, jo city ke basis par chalta hai —
+    // isliye us hotel ki city ke hotels page par bhej rahe hain.
+    navigate(`/hotels/${hotel.city.toLowerCase()}`);
   };
 
   return (
@@ -161,6 +164,12 @@ const RoomsPage = () => {
         display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column",
       }}>
         <div style={{ position: "absolute", inset: 0, background: "rgba(10,10,10,0.6)" }} />
+        <button
+          onClick={() => navigate(-1)}
+          className="absolute top-5 left-5 z-10 border border-[#c9a96e]/40 text-[#c9a96e] px-4 py-1.5 rounded text-xs bg-black/30 backdrop-blur hover:bg-[#c9a96e] hover:text-black transition"
+        >
+          ← Back
+        </button>
         <div style={{ position: "relative", zIndex: 1, textAlign: "center", color: "white" }}>
           <p style={{ letterSpacing: "5px", fontSize: "12px", color: "#c9a96e", marginBottom: "12px", fontFamily: "sans-serif", textTransform: "uppercase" }}>
             Nexus Hotel & Resort
