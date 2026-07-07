@@ -1,9 +1,9 @@
-import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import bagimg from "./assets/regi.jpg";
+import { useState } from "react"
+import { Link, useNavigate } from "react-router-dom"
+import bagimg from "./assets/regi.jpg"
 
 function Signup() {
-  const navigate = useNavigate();
+  const navigate = useNavigate()
 
   const [form, setForm] = useState({
     username: "",
@@ -11,17 +11,17 @@ function Signup() {
     number: "",
     password: "",
     conpassword: "",
-  });
+  })
 
   const handleChange = (e) => {
     setForm({
       ...form,
       [e.target.name]: e.target.value,
-    });
-  };
+    })
+  }
 
   const submit = (e) => {
-    e.preventDefault();
+    e.preventDefault()
 
     if (
       !form.username ||
@@ -31,39 +31,39 @@ function Signup() {
       !form.conpassword
     ) {
       alert("Please fill all fields");
-      return;
+      return
     }
 
     if (form.password !== form.conpassword) {
-      alert("Passwords do not match");
-      return;
+      alert("Passwords do not match")
+      return
     }
 
-    // Existing users nikalo localStorage se
-    let users = JSON.parse(localStorage.getItem("user")) || [];
 
-    // Check karo user pehle se exist to nahi karta (email ke basis par)
-    const alreadyUser = users.find((u) => u.gmail === form.gmail);
+    let users = JSON.parse(localStorage.getItem("user")) || []
+
+    
+    const alreadyUser = users.find((u) => u.gmail === form.gmail)
 
     if (alreadyUser) {
-      alert("User already exists");
-      return;
+      alert("User already exists")
+      return
     }
 
-    // Naya user object banao
+  
     const newUser = {
       username: form.username,
       gmail: form.gmail,
       number: form.number,
       password: form.password,
       createdAt: new Date().toISOString(),
-    };
+    }
 
-    // Users array me add karo aur localStorage me save karo
-    users.push(newUser);
-    localStorage.setItem("user", JSON.stringify(users));
+    
+    users.push(newUser)
+    localStorage.setItem("user", JSON.stringify(users))
 
-    alert("Signup Successful");
+    alert("Signup Successful")
 
     setForm({
       username: "",
@@ -71,21 +71,19 @@ function Signup() {
       number: "",
       password: "",
       conpassword: "",
-    });
+    })
 
-    navigate("/login");
-  };
+    navigate("/login")
+  }
 
   return (
     <div
       className="relative min-h-screen flex justify-center items-center bg-cover bg-center px-4"
-      style={{ backgroundImage: `url(${bagimg})` }}
-    >
+      style={{ backgroundImage: `url(${bagimg})` }} >
       <button
         onClick={() => navigate(-1)}
-        className="absolute top-6 left-6 border border-white/30 text-white px-4 py-1.5 rounded text-xs bg-white/10 backdrop-blur hover:bg-white/20 transition"
-      >
-        ← Back
+        className="absolute top-6 left-6 border border-white/30 text-white px-4 py-1.5 rounded text-xs bg-white/10 backdrop-blur hover:bg-white/20 transition" >
+        ←- Back
       </button>
 
       <form
@@ -93,8 +91,7 @@ function Signup() {
         className="w-full max-w-md p-8 rounded-3xl
           bg-white/10 backdrop-blur-lg
           border border-white/20 shadow-2xl
-          flex flex-col items-center h-[600px] gap-6"
-      >
+          flex flex-col items-center h-[600px] gap-6" >
         <h1 className="text-4xl font-bold text-center text-white mb-2">Welcome</h1>
         <p className="text-center text-gray-200 mb-8">Create your account</p>
 
@@ -137,4 +134,4 @@ function Signup() {
   );
 }
 
-export default Signup;
+export default Signup

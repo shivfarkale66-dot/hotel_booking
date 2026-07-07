@@ -5,7 +5,6 @@ import {
   FaClock, FaConciergeBell, FaPhoneAlt, FaEnvelope, FaMapMarkerAlt,
   FaChevronDown,
 } from "react-icons/fa";
-import { useLanguage } from "./LanguageContext";
 
 const amenities = [
   { icon: <FaWifi />, title: "Free WiFi", desc: "High-speed internet across all rooms and common areas." },
@@ -35,7 +34,6 @@ const faqs = [
 
 function Information() {
   const navigate = useNavigate();
-  const { t } = useLanguage();
   const [openFaq, setOpenFaq] = useState(null);
 
   return (
@@ -51,7 +49,7 @@ function Information() {
         }}
       >
         <span style={{ color: "#c9a96e", fontFamily: "Georgia,serif", fontSize: "18px", letterSpacing: "4px" }}>
-          NEXUS · {t("information").toUpperCase()}
+          NEXUS · INFORMATION
         </span>
         <button
           onClick={() => navigate(-1)}

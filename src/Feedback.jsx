@@ -1,11 +1,9 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { FaStar } from "react-icons/fa";
-import { useLanguage } from "./LanguageContext";
 
 function Feedback() {
   const navigate = useNavigate();
-  const { t } = useLanguage();
 
   const loggedInUser = JSON.parse(localStorage.getItem("loggedInUser") || "null");
 
@@ -87,7 +85,7 @@ function Feedback() {
         }}
       >
         <span style={{ color: "#c9a96e", fontFamily: "Georgia,serif", fontSize: "18px", letterSpacing: "4px" }}>
-          NEXUS · {t("feedback").toUpperCase()}
+          NEXUS · FEEDBACK
         </span>
         <button
           onClick={() => navigate(-1)}
